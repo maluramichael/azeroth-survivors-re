@@ -1,0 +1,26 @@
+azeroth-survivors-re
+Copyright 2026 Michael Malura (https://malura.de)
+
+This product includes software developed by Michael Malura: the additions of
+the fork github.com/maluramichael/azeroth-survivors-re. If you use or
+redistribute this code, keep this notice and credit Michael Malura.
+
+It is built on the work of others, who keep the copyright in their code:
+
+- benilla, a from-scratch WoW 1.12.1 client, by Sam
+  (https://github.com/samwhosung/benilla)
+- wenilla, benilla for the browser, by Arnesen
+  (https://github.com/Arnesen/wenilla)
+- Azeroth Survivors, the original fan game by Aethus (https://wow.aethus.pl/),
+  in the repository of Brooklyn Nicholson
+  (https://github.com/OutThisLife/azeroth-survivors-re)
+
+This repository is licensed under the Apache License, Version 2.0
+(LICENSE-APACHE). The upstream projects above offered their code under
+"MIT OR Apache-2.0"; it is distributed here under the Apache 2.0 option, and
+their authors keep the copyright in their code. The vendored components under
+third_party/ keep their own licenses.
+
+Game data, art and trademarks belong to their owners and are not covered by
+this license. World of Warcraft is a trademark of Blizzard Entertainment, Inc.;
+this repository ships no Blizzard game files.
