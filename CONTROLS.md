@@ -18,6 +18,7 @@
 | Playing | (no key) | the quest tracker under the minimap lists the run's three quests: slay, gather the items a creature drops (walk over them), survive |
 | Level up | (no key) | an ability at rank 8 with its matching talent at rank 3 offers an **Evolution** card; found recipes are kept in the spellbook shown at the bottom |
 | Any | **G** | toggle the picture polish (`?grade=0` starts it off) |
+| Any | **Alt+Enter** | switch between windowed and fullscreen; kept across restarts |
 | Playing | **mouse wheel** | zoom, from over the shoulder out to 70 yd |
 | Playing | **drag** (either mouse button) | swing and tilt the camera |
 | Playing | **Esc** | pause |
@@ -28,7 +29,7 @@
 | Talents | **Esc** (or **Close**) | close the talents |
 | Menu | **Normal / Heroic / Hardcore** (under the zone list) | enemy toughness and reward multiplier; Hardcore also drops no health gems; kept across runs |
 | Paused | **Esc** | resume |
-| Menu / Paused | **Options** button | sound volumes (drag a slider), mute, windowed or fullscreen; kept across restarts |
+| Menu / Paused | **Options** button | sound volumes (drag a slider), mute, camera, windowed or fullscreen, Hold mouse (keep the cursor in the window while playing) and UI scale (Fit or Integer); kept across restarts |
 | Options | **Esc** (or **Close**) | close the options |
 | Game over | **Enter** (or **Play again**) | back to the menu |
 | Any | minimap **+ / −** / minimize | minimap zoom / collapse |

@@ -1,6 +1,6 @@
 //! The player's own settings beside the CVars: how the camera turns and whether it shakes, the
 //! frame-rate cap and the frame-rate readout, the picture settings (anti-aliasing, the grade, hit
-//! flashes and death fades), kept in `survivors-prefs.toml` next to the profile. [`Shake`] is the camera's shake for the moment,
+//! flashes and death fades), whether the window holds the mouse and how the UI scales, kept in `survivors-prefs.toml` next to the profile. [`Shake`] is the camera's shake for the moment,
 //! raised by hits and read by [`super::hero::place_camera`].
 
 use bevy::prelude::*;
@@ -35,6 +35,11 @@ pub(crate) struct Prefs {
     pub hit_flash: bool,
     /// The dead fade and sink instead of vanishing ([`super::vfx`]).
     pub death_fade: bool,
+    /// The cursor is held inside the window while a run is played ([`super::display`]).
+    pub mouse_capture: bool,
+    /// The UI scales by a whole factor instead of fitting the window's height exactly
+    /// ([`super::display::ui_scale`]).
+    pub ui_integer_scale: bool,
 }
 
 /// The post-process anti-aliasing on the world camera. MSAA is separate: the engine's
@@ -61,6 +66,8 @@ impl Default for Prefs {
             sharpness: 0.4,
             hit_flash: true,
             death_fade: true,
+            mouse_capture: true,
+            ui_integer_scale: false,
         }
     }
 }

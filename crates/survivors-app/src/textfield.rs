@@ -187,7 +187,8 @@ fn type_keys(
             Key::Character(s) if types => insert(&mut value, s, field.max_len),
             Key::Space if types => insert(&mut value, " ", field.max_len),
             Key::Backspace => backspace(&mut value),
-            Key::Enter => {
+            // Alt+Enter switches the display mode ([`super::display`]).
+            Key::Enter if !alt => {
                 submitted.write(TextSubmitted(entity));
             }
             Key::Escape => escape.0 = true,
@@ -248,6 +249,53 @@ pub(super) fn plugin(app: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A focused field gets Enter as a submit, but not the Enter of an Alt+Enter, which switches
+    /// the display mode.
+    #[test]
+    fn alt_enter_does_not_submit_the_field() {
+        use bevy::input::keyboard::{Key, KeyboardInput};
+        use bevy::input::ButtonState;
+        let mut app = App::new();
+        app.init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<TextFocus>()
+            .init_resource::<EscapePressed>()
+            .add_message::<KeyboardInput>()
+            .add_message::<TextSubmitted>()
+            .add_systems(Update, type_keys);
+        let field = app
+            .world_mut()
+            .spawn(TextField {
+                value: String::new(),
+                placeholder: String::new(),
+                max_len: 16,
+                secret: false,
+            })
+            .id();
+        app.world_mut().resource_mut::<TextFocus>().0 = Some(field);
+        let enter = |app: &mut App, alt: bool| {
+            let mut held = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+            held.release_all();
+            if alt {
+                held.press(KeyCode::AltLeft);
+            }
+            held.press(KeyCode::Enter);
+            app.world_mut().write_message(KeyboardInput {
+                key_code: KeyCode::Enter,
+                logical_key: Key::Enter,
+                state: ButtonState::Pressed,
+                text: None,
+                repeat: false,
+                window: Entity::PLACEHOLDER,
+            });
+            app.update();
+            let mut sent = app.world_mut().resource_mut::<Messages<TextSubmitted>>();
+            let n = sent.drain().count();
+            n
+        };
+        assert_eq!(enter(&mut app, true), 0, "Alt+Enter");
+        assert_eq!(enter(&mut app, false), 1, "Enter");
+    }
 
     #[test]
     fn insert_appends_and_caps_in_chars() {

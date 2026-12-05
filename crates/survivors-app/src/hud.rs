@@ -1313,10 +1313,12 @@ pub(super) fn keys(
     ),
     mut next: ResMut<NextState<Phase>>,
 ) {
+    // Alt+Enter switches the display mode ([`super::display`]); its Enter is not ours.
+    let enter = keys.just_pressed(KeyCode::Enter) && !super::display::alt_enter_pressed(&keys);
     match phase.get() {
         Phase::Menu => {
             // Enter World by key, but not from behind an open window.
-            if keys.just_pressed(KeyCode::Enter)
+            if enter
                 && !trainer.open
                 && !options.open
                 && !talents.open
@@ -1347,7 +1349,7 @@ pub(super) fn keys(
         }
         Phase::LevelUp => {}
         Phase::GameOver => {
-            if keys.just_pressed(KeyCode::Enter) {
+            if enter {
                 next.set(Phase::Menu);
             }
         }
@@ -1798,13 +1800,15 @@ pub(super) fn fill_art(
     }
 }
 
-/// The reference lays its UI out on a screen 768 units tall at any resolution (`useUiScale` off).
+/// The reference lays its UI out on a screen 768 units tall at any resolution (`useUiScale` off);
+/// the player may ask for a whole factor instead ([`super::display::ui_scale`]).
 pub(super) fn apply_ui_scale(
     windows: Query<&Window, With<PrimaryWindow>>,
+    prefs: Res<super::prefs::Prefs>,
     mut scale: ResMut<UiScale>,
 ) {
     let Ok(window) = windows.single() else { return };
-    let want = window.height() / 768.0;
+    let want = super::display::ui_scale(window.height(), prefs.ui_integer_scale);
     if want > 0.0 && (scale.0 - want).abs() > 1e-4 {
         scale.0 = want;
     }
