@@ -402,19 +402,30 @@ pub(super) fn drive(
             auto.wait = 0.0;
         }
         Phase::Paused => {
-            // The pause screen, then the Options window's Graphics tab over the live run. A map
-            // opened by a script holds the pause until the script closes it, for its screenshot.
+            // The pause screen, then the Options window's Graphics, Video and Controls tabs over
+            // the live run. A map opened by a script holds the pause until the script closes it,
+            // for its screenshot.
+            use super::options::OptionsTab;
+            const TABS: [(OptionsTab, &str); 3] = [
+                (OptionsTab::Graphics, "options-graphics"),
+                (OptionsTab::Video, "options-video"),
+                (OptionsTab::Controls, "options-controls"),
+            ];
+            let tab_end = 2.0 + 1.5 * TABS.len() as f32;
             if map.open {
                 auto.wait = 0.0;
             } else if auto.wait > 1.0 && auto.wait < 2.0 {
                 auto.capture_once(&mut commands, "pause".into());
-            } else if auto.wait >= 2.0 && auto.wait < 3.5 {
+            } else if auto.wait >= 2.0 && auto.wait < tab_end {
+                let i = ((auto.wait - 2.0) / 1.5) as usize;
+                let (tab, name) = TABS[i.min(TABS.len() - 1)];
                 options.open = true;
-                options.tab = super::options::OptionsTab::Graphics;
-                if auto.wait > 3.0 {
-                    auto.capture_once(&mut commands, "options-graphics".into());
+                options.tab = tab;
+                // A second into the tab, once it has settled.
+                if auto.wait - 2.0 - 1.5 * i as f32 > 1.0 {
+                    auto.capture_once(&mut commands, name.into());
                 }
-            } else if auto.wait >= 3.5 {
+            } else if auto.wait >= tab_end {
                 options.open = false;
                 options.tab = super::options::OptionsTab::default();
                 next.set(Phase::Playing);
