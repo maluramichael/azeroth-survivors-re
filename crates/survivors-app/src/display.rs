@@ -311,6 +311,9 @@ mod tests {
             .init_resource::<super::super::loottables::LootUi>()
             .init_resource::<super::super::achievements::AchievementsUi>()
             .init_resource::<super::super::NetRole>()
+            .init_resource::<super::super::questlog::QuestLogUi>()
+            .init_resource::<super::super::worldmap::WorldMapUi>()
+            .init_resource::<super::super::worldmap::HubMapUi>()
             .add_systems(Update, super::super::hud::keys);
         let pending = |app: &App| {
             matches!(
