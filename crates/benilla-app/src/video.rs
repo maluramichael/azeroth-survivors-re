@@ -648,6 +648,10 @@ fn apply_window_mode(
 }
 
 #[cfg(test)]
+#[path = "video_mode_tests.rs"]
+mod mode_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

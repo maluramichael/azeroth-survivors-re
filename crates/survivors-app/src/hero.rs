@@ -465,6 +465,15 @@ pub(super) fn drive_hero(
     player.pos = focus;
 }
 
+/// The camera's turn for a frame's mouse motion, `(yaw, pitch)` in radians: the raw counts times
+/// the rate and the player's sensitivity, linear and unrounded, so a slow drag split over many
+/// frames turns as far as one fast motion.
+pub(super) fn orbit_step(delta: Vec2, sensitivity: f32, invert_pitch: bool) -> Vec2 {
+    let rate = ORBIT_RATE * sensitivity;
+    let flip = if invert_pitch { -1.0 } else { 1.0 };
+    Vec2::new(-delta.x * rate, flip * delta.y * rate)
+}
+
 /// Let go of the mouse buttons when the page loses focus or the pointer leaves it. A release that
 /// lands elsewhere (alt-tab mid-drag, a browser or OS popup) never reaches the game, so the button
 /// would read as held and the unlocked camera would swing with every move until both buttons were
@@ -545,10 +554,9 @@ pub(super) fn place_camera(
         }
         if rig.menu_drag {
             rig.menu_idle = 0.0;
-            let rate = ORBIT_RATE * prefs.camera_sensitivity;
-            rig.orbit -= motion.delta.x * rate;
-            rig.menu_pitch =
-                (rig.menu_pitch + motion.delta.y * rate).clamp(MENU_PITCH_MIN, MENU_PITCH_MAX);
+            let turn = orbit_step(motion.delta, prefs.camera_sensitivity, false);
+            rig.orbit += turn.x;
+            rig.menu_pitch = (rig.menu_pitch + turn.y).clamp(MENU_PITCH_MIN, MENU_PITCH_MAX);
         } else {
             rig.menu_idle += dt;
             // Ease the idle orbit in, so it does not lurch into motion; the tilt drifts home with it.
@@ -571,10 +579,9 @@ pub(super) fn place_camera(
     } else {
         // Either mouse button drags the camera around the hero, as in WoW.
         if mouse.any_pressed([MouseButton::Left, MouseButton::Right]) {
-            let rate = ORBIT_RATE * prefs.camera_sensitivity;
-            let flip = if prefs.invert_pitch { -1.0 } else { 1.0 };
-            rig.yaw -= motion.delta.x * rate;
-            rig.pitch = (rig.pitch + flip * motion.delta.y * rate).clamp(PITCH_MIN, PITCH_MAX);
+            let turn = orbit_step(motion.delta, prefs.camera_sensitivity, prefs.invert_pitch);
+            rig.yaw += turn.x;
+            rig.pitch = (rig.pitch + turn.y).clamp(PITCH_MIN, PITCH_MAX);
         }
         // The left and right arrows turn it, so one hand runs and strafes on WASD while the
         // other turns.
@@ -977,6 +984,22 @@ mod tests {
 
     fn left_held(world: &World) -> bool {
         world.resource::<ButtonInput<MouseButton>>().pressed(MouseButton::Left)
+    }
+
+    /// Playbook case 8: counts times the setting, and small motions are not lost over frames.
+    #[test]
+    fn the_camera_turns_by_counts_times_sensitivity() {
+        let one = orbit_step(Vec2::new(100.0, 40.0), 1.0, false);
+        assert!((one.x + 100.0 * ORBIT_RATE).abs() < 1e-6, "a drag right turns the yaw down");
+        assert!((one.y - 40.0 * ORBIT_RATE).abs() < 1e-6);
+        let double = orbit_step(Vec2::new(100.0, 40.0), 2.0, false);
+        assert!((double - one * 2.0).length() < 1e-6, "the sensitivity scales it");
+        let inverted = orbit_step(Vec2::new(100.0, 40.0), 1.0, true);
+        assert_eq!(inverted, Vec2::new(one.x, -one.y), "inverted pitch flips only the tilt");
+        // A hundred frames of a tenth of a count each turn as far as ten counts at once.
+        let slow: Vec2 = (0..100).map(|_| orbit_step(Vec2::splat(0.1), 1.0, false)).sum();
+        let fast = orbit_step(Vec2::splat(10.0), 1.0, false);
+        assert!((slow - fast).length() < 1e-5, "{slow} vs {fast}");
     }
 
     #[test]
