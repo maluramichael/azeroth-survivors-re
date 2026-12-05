@@ -13,6 +13,9 @@
 //! ([`crate::video`]: macOS has no exclusive mode and `WindowMode::Fullscreen` panics on a live
 //! change). The browser build cannot change the window, so it has no display row.
 //!
+//! Alt+Enter, the mouse capture and the UI scale live in [`super::display`]; the window's two
+//! toggles for them (Hold mouse on the controls tab, UI scale on the video tab) write [`Prefs`].
+//!
 //! The camera part (mouse sensitivity, inverted pitch, shake) is not a CVar: it writes
 //! [`Prefs`], which [`super::hero`] reads, and saves `survivors-prefs.toml` when a value is
 //! final (a toggle pressed, a slider let go).
@@ -37,6 +40,7 @@ use super::kit::{self, KitButton, KitCaption, KitStyle};
 use super::framerate::{self, CAPS, SCALES};
 use super::gfxpresets::{self, Preset};
 use super::menu::MenuBuilt;
+use super::display::{fullscreen_now, set_display};
 use super::prefs::{AntiAlias, Prefs};
 use benilla_app::survivors_host::cvars::Cvars;
 use benilla_app::survivors_host::glue::GlueVisuals;
@@ -294,6 +298,10 @@ enum OptionsAction {
     ShowFps,
     Windowed,
     Fullscreen,
+    /// [`Prefs::mouse_capture`].
+    MouseCapture,
+    /// [`Prefs::ui_integer_scale`].
+    UiScale,
     /// A tab of the bar.
     Tab(OptionsTab),
     /// A graphics preset ([`gfxpresets`]).
@@ -522,20 +530,6 @@ fn volume(cvars: &Cvars, v: Volume) -> f32 {
 
 fn sound_on(cvars: &Cvars) -> bool {
     cvars.flag("MasterSoundEffects").unwrap_or(true)
-}
-
-/// Whether the window covers the monitor: `gxWindow` 0, or a maximized windowed window
-/// ([`crate::video::window_mode`]).
-fn fullscreen_now(cvars: &Cvars) -> bool {
-    cvars.flag("gxWindow") == Some(false) || cvars.flag("gxMaximize") == Some(true)
-}
-
-/// Stage the mode and commit the latch, which `RestartGx` does in the stock panel; the events
-/// reach [`crate::video::on_cvar`] on the next sync.
-fn set_display(cvars: &mut Cvars, fullscreen: bool) {
-    cvars.set("gxWindow", if fullscreen { "0" } else { "1" });
-    cvars.set("gxMaximize", "0");
-    cvars.commit_latched();
 }
 
 fn display_note(cvars: &Cvars) -> String {
@@ -798,6 +792,13 @@ fn controls_page(p: &mut ChildSpawnerCommands, fonts: &kit::KitFonts) {
             (OptionsAction::CameraShake, "Camera shake: On"),
         ],
     );
+    // The browser cannot confine the cursor.
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        section(p, fonts, "Mouse");
+        button_row(p, fonts, 190.0, &[(OptionsAction::MouseCapture, "Hold mouse: On")]);
+        note(p, fonts, "Keeps the cursor in the window while you play", ());
+    }
 }
 
 /// The display mode and the frame budget (native only).
@@ -814,6 +815,8 @@ fn video_page(p: &mut ChildSpawnerCommands, fonts: &kit::KitFonts) {
         ],
     );
     note(p, fonts, "", Label::Display);
+    button_row(p, fonts, 190.0, &[(OptionsAction::UiScale, "UI scale: Fit")]);
+    note(p, fonts, "Alt+Enter switches windowed and fullscreen", ());
 
     section(p, fonts, "Performance");
     slider_box(p, fonts, &[Slider::FrameCap, Slider::RenderScale]);
@@ -1068,6 +1071,14 @@ fn option_clicks(
             set_display(&mut cvars, action == OptionsAction::Fullscreen);
         }
         OptionsAction::Windowed | OptionsAction::Fullscreen => {}
+        OptionsAction::MouseCapture => {
+            prefs.mouse_capture = !prefs.mouse_capture;
+            prefs.save();
+        }
+        OptionsAction::UiScale => {
+            prefs.ui_integer_scale = !prefs.ui_integer_scale;
+            prefs.save();
+        }
     }
 }
 
@@ -1244,6 +1255,24 @@ fn refresh(
                     "Show FPS: On"
                 } else {
                     "Show FPS: Off"
+                }),
+            ),
+            OptionsAction::MouseCapture => (
+                false,
+                prefs.mouse_capture,
+                Some(if prefs.mouse_capture {
+                    "Hold mouse: On"
+                } else {
+                    "Hold mouse: Off"
+                }),
+            ),
+            OptionsAction::UiScale => (
+                false,
+                prefs.ui_integer_scale,
+                Some(if prefs.ui_integer_scale {
+                    "UI scale: Integer"
+                } else {
+                    "UI scale: Fit"
                 }),
             ),
             OptionsAction::Windowed => (launch_owned, !fullscreen, None),

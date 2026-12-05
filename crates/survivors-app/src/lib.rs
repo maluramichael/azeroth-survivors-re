@@ -26,6 +26,7 @@ mod collection;
 mod data;
 mod debug;
 mod difficulty;
+mod display;
 mod dmgmeter;
 mod dropart;
 mod enrage;
@@ -102,7 +103,7 @@ impl Plugin for SurvivorsPlugin {
             .add_plugins((antialias::plugin, gfxpresets::plugin, vfx::plugin))
             .add_plugins((bosses::plugin, bossbar::plugin, guards::plugin, dropart::plugin, rares::plugin))
             .add_plugins((route::plugin, route_run::plugin, route_hud::plugin))
-            .add_plugins((races::plugin, records::plugin, surge::plugin, enrage::plugin, prefs::plugin, textfield::plugin))
+            .add_plugins((races::plugin, records::plugin, surge::plugin, enrage::plugin, prefs::plugin, textfield::plugin, display::plugin))
             .add_plugins((
                 trainer::plugin,
                 plates::plugin,
