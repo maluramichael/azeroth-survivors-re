@@ -1,0 +1,16 @@
+# Area | Feature | Test cases (cargo test names; "-" = none yet)
+#
+# The re-playbook's progress list (HANDBUCH.md, section 16). So far only the display and input
+# area of section 22 is listed; the rest of the game, the chart and tools/progress.py are not set
+# up in this repository yet. A feature counts only when all its cases passed in the last full run.
+# n/a rows give the reason instead of a case.
+Display | UI scale: fitted, or whole factor with the 10 % rule and the 25 % limit (case 1) | survivors-app display::tests::integer_follows_the_playbook_table, display::tests::integer_rounds_up_while_the_canvas_overshoots_by_at_most_ten_percent, display::tests::integer_keeps_the_fitted_factor_under_one, display::tests::fit_is_the_height_over_768, display::tests::the_hud_takes_the_whole_factor_when_asked
+Display | Mouse back to the UI canvas (case 2) | n/a: Bevy UI maps the cursor through UiScale itself
+Display | Windowed and borderless fullscreen, back at the old size (case 3) | benilla-app video::mode_tests::fullscreen_is_borderless_and_windowed_comes_back_at_its_size, video::mode_tests::a_maximized_window_is_borderless_too, video::mode_tests::an_unchanged_config_leaves_the_window_alone
+Display | Alt+Enter toggles and saves, held keys do not repeat, its Enter is no key (case 4) | survivors-app display::tests::alt_enter_flips_the_display_cvars_and_back, display::tests::alt_enter_needs_both_keys, display::tests::the_enter_of_alt_enter_does_not_leave_the_results, textfield::tests::alt_enter_does_not_submit_the_field
+Display | Mouse capture: armed by a click or fullscreen, freed on focus loss, minimize, menus, never in background runs (case 5) | survivors-app display::tests::the_capture_arms_on_a_click_and_lets_go_on_every_exit, display::tests::the_window_holds_the_cursor_only_while_playing
+Display | Borders (case 6) | n/a: the 3D view renders at the window's own resolution, nothing is letterboxed
+Input | Focus loss releases every key and mouse button (case 7) | survivors-app display::tests::a_lost_focus_releases_every_key, hero::tests::a_held_button_is_dropped_when_the_page_loses_focus, hero::tests::a_held_button_is_dropped_when_the_pointer_leaves_the_page
+Input | Camera turn: counts times sensitivity, nothing lost over frames (case 8) | survivors-app hero::tests::the_camera_turns_by_counts_times_sensitivity
+Display | Device loss (case 9) | n/a: wgpu reconfigures a lost or outdated surface itself, there is no D3D9 device
+Display | Background run never takes the foreground (case 10) | scripts/check-background.ps1
