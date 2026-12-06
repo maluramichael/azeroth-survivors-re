@@ -51,3 +51,7 @@ Bigger game features are built by several agents at once in the main tree. One t
 - Add a row at the top of the "What this fork adds" table in `README.md`: feature, what it does in
   one or two sentences, and the screenshot at `width="480"`. A change with nothing to show (a
   fix, tooling) gets a row without a screenshot.
+
+## Playbook (gemeinsames Handbuch aller re-Projekte)
+
+Gemeinsames Handbuch und Vorlagen für alle re-Projekte: `D:/development/projects/re/re-playbook` (`HANDBUCH.md`, `templates/`). Es ist die Quelle der Wahrheit für Renderer, Auflösung und Skalierung, Fenster und Alt+Enter, Maus, Launcher, Installer, CI, Icons, Hintergrundmodus, Tests, Orakel und Filme. Vor Arbeit an so einem Thema den Abschnitt lesen: `pwsh -File D:/development/projects/re/re-playbook/tools/handbuch.ps1 <Nummer oder Stichwort>` (ohne Argument die Abschnittsliste). Etwas Grundsätzliches, das besser gelöst ist als im Handbuch, als Datei nach `D:/development/projects/re/re-playbook/.inbox/` legen (`<JJJJMMTT-HHMM>-<projekt>-<thema>.md`: was, wo gebaut mit Commit, warum, offen). Die Session `private-re-playbook` ordnet es ein und meldet Widersprüche.
