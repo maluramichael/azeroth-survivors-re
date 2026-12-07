@@ -62,7 +62,7 @@ jobs:
       - name: Files
         run: |
           New-Item -ItemType Directory -Force publish | Out-Null
-          Copy-Item target\release\warcraft-survivors.exe, LICENSE-MIT, LICENSE-APACHE, NOTICE, CONTROLS.md publish\
+          Copy-Item target\release\warcraft-survivors.exe, LICENSE-APACHE, NOTICE, CONTROLS.md publish\
           Get-ChildItem publish | Format-Table Name, Length
       # The last release, so the pack can make a delta update from it; none yet on the first run.
       - name: Last release
