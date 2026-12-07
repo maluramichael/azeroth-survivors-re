@@ -12,7 +12,7 @@ from-scratch WoW 1.12.1 client engine (Rust + [Bevy](https://bevy.org)).**
 [![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=azeroth-survivors-re)
 [![Join the Discord](https://malura.de/assets/badge/discord.svg)](https://malura.de/go/discord?ref=azeroth-survivors-re)
 <!-- links:end -->
-[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue.svg)](LICENSE-MIT)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE-APACHE)
 
 </div>
 
@@ -236,7 +236,7 @@ Blizzard Entertainment, and it ships no Blizzard game files. The screenshots in 
 show World of Warcraft art rendered from a user-supplied client; that art is © Blizzard
 Entertainment. World of Warcraft is a trademark of Blizzard Entertainment, Inc. The engine code in
 this repository is licensed under
-[MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), at your option; the vendored components under
+[Apache 2.0](LICENSE-APACHE) (see [NOTICE](NOTICE) for credits); the vendored components under
 `third_party/` keep their own upstream licenses.
 
 Please credit Michael Malura ([malura.de](https://malura.de)) when you use this code. The
