@@ -7,6 +7,11 @@
 **A free fan-made WoW roguelike by [Aethus](https://wow.aethus.pl/), run locally on a
 from-scratch WoW 1.12.1 client engine (Rust + [Bevy](https://bevy.org)).**
 
+<!-- links:start -->
+[![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=azeroth-survivors-re)
+[![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=azeroth-survivors-re)
+[![Join the Discord](https://malura.de/assets/badge/discord.svg)](https://malura.de/go/discord?ref=azeroth-survivors-re)
+<!-- links:end -->
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue.svg)](LICENSE-MIT)
 
 </div>
@@ -184,6 +189,8 @@ cargo survivors -- --debug --class warrior --zone barrens -w --shots /tmp/shots 
 `--no-grade`, `--dpi <scale>`, `--no-vsync`, `--farclip <yards>`, `--clutter <density>`,
 `--no-sound` and `--home <dir>`. Each flag only sets the `WOW_*` variable the game already reads,
 so the variables keep working. `--help` lists every flag.
+
+Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=azeroth-survivors-re).
 
 ## Controls
 
