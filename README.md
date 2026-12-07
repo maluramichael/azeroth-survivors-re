@@ -232,6 +232,9 @@ this repository is licensed under
 [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), at your option; the vendored components under
 `third_party/` keep their own upstream licenses.
 
+Please credit Michael Malura ([malura.de](https://malura.de)) when you use this code. The
+[NOTICE](NOTICE) file names the authors of the fork and of the projects it is built on.
+
 ## More reverse engineering projects
 
 | Project | Game | What it is |
