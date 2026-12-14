@@ -88,6 +88,11 @@ struct Cli {
     #[arg(long, value_name = "STEPS", help_heading = "Testing")]
     script: Option<String>,
 
+    /// The F-key that opens the menu (1 to 11, default 10 for F10), over the saved setting. Sets
+    /// `WOW_SURVIVORS_MENU_KEY`.
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..=11), help_heading = "Display")]
+    menu_key: Option<u8>,
+
     /// Load class, ability and passive mods (`*.toml`) from `DIR` instead of `mods` in the state
     /// folder. See `docs/MODDING.md`. Sets `WOW_SURVIVORS_MODS`.
     #[arg(long, value_name = "DIR", help_heading = "Mods")]
@@ -194,6 +199,7 @@ fn main() -> AppExit {
         ("WOW_SURVIVORS_MAP", cli.zone),
         ("WOW_SURVIVORS_SHOTS", path(cli.shots)),
         ("WOW_SURVIVORS_SCRIPT", cli.script),
+        ("WOW_SURVIVORS_MENU_KEY", cli.menu_key.map(|n| n.to_string())),
         ("WOW_SURVIVORS_MODS", path(cli.mods)),
         ("WOW_GRADE", flag(cli.no_grade, "0")),
         ("WOW_DPI", cli.dpi.map(|v| v.to_string())),

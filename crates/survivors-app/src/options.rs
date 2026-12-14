@@ -1,6 +1,8 @@
-//! The options window: sound volumes, the display mode (windowed or fullscreen), the frame budget,
-//! the graphics (with presets, [`super::gfxpresets`]) and the camera, in four tabs. Opened from the
-//! pick screen and the pause screen, and kept across restarts.
+//! The options window, the game's internal menu: sound volumes, the display mode (windowed or
+//! fullscreen), the frame budget, the graphics (with presets, [`super::gfxpresets`]), the controls,
+//! the progress and, in the debug mode, the cheats, one tab each. Opened from the pick screen and
+//! the pause screen, or anywhere with the menu key (F10, [`Prefs::menu_key`]), and kept across
+//! restarts. Opened by the key in a run, it pauses, and closing it goes back into the run.
 //!
 //! Nothing here keeps its own settings. The sliders write the engine's CVars (`MasterVolume`,
 //! `MusicVolume`, `SoundVolume`, `AmbienceVolume`, `MasterSoundEffects`), whose observers move
@@ -34,19 +36,20 @@
 use bevy::prelude::*;
 use bevy::ui::{FocusPolicy, RelativeCursorPosition};
 
-use super::Phase;
-use super::hud::{HudFont, MenuRoot, PauseRoot};
-use super::kit::{self, KitButton, KitCaption, KitStyle};
+use super::display::{fullscreen_now, set_display};
 use super::framerate::{self, CAPS, SCALES};
 use super::gfxpresets::{self, Preset};
+use super::hud::{HudFont, MenuRoot, PauseRoot};
+use super::kit::{self, KitButton, KitCaption, KitStyle};
 use super::menu::MenuBuilt;
-use super::display::{fullscreen_now, set_display};
-use super::prefs::{AntiAlias, Prefs};
+use super::prefs::{AntiAlias, Prefs, menu_key_env};
+use super::profile::Profile;
+use super::{Phase, debug};
 use benilla_app::survivors_host::cvars::Cvars;
 use benilla_app::survivors_host::glue::GlueVisuals;
 use benilla_world::view::FARCLIP_RANGE;
 
-const PANEL_W: f32 = 460.0;
+const PANEL_W: f32 = 520.0;
 /// Over the pause screen (430) and the results (440).
 const Z: i32 = 450;
 const TRACK_H: f32 = 18.0;
@@ -71,7 +74,15 @@ const SIZE_SETTLE: f32 = 1.0;
 pub(super) fn plugin(app: &mut App) {
     app.init_resource::<OptionsUi>().add_systems(
         Update,
-        (build, pause_button, option_clicks, drag, refresh)
+        (
+            build,
+            pause_button,
+            option_clicks,
+            menu_key,
+            resume,
+            drag,
+            refresh,
+        )
             .chain()
             // After the keys, which read Esc and Enter off [`OptionsUi::open`] first.
             .after(super::hud::keys)
@@ -87,6 +98,8 @@ pub(super) struct OptionsUi {
     pub(super) open: bool,
     pub(super) tab: OptionsTab,
     root: Option<Entity>,
+    /// The menu key paused the run to open the window: closing it goes back into the run.
+    resume: bool,
 }
 
 /// The window's tabs. Video (the display mode and the frame budget) is native only: the browser
@@ -98,10 +111,21 @@ pub(super) enum OptionsTab {
     Video,
     Graphics,
     Controls,
+    /// The profile, which saves itself.
+    Progress,
+    /// The cheats, in the debug mode only.
+    Developer,
 }
 
 impl OptionsTab {
-    const ALL: [Self; 4] = [Self::Sound, Self::Video, Self::Graphics, Self::Controls];
+    const ALL: [Self; 6] = [
+        Self::Sound,
+        Self::Video,
+        Self::Graphics,
+        Self::Controls,
+        Self::Progress,
+        Self::Developer,
+    ];
 
     fn label(self) -> &'static str {
         match self {
@@ -109,12 +133,18 @@ impl OptionsTab {
             Self::Video => "Video",
             Self::Graphics => "Graphics",
             Self::Controls => "Controls",
+            Self::Progress => "Saves",
+            Self::Developer => "Developer",
         }
     }
 
     /// Whether this build has the tab.
     fn shown(self) -> bool {
-        self != Self::Video || cfg!(not(target_arch = "wasm32"))
+        match self {
+            Self::Video => cfg!(not(target_arch = "wasm32")),
+            Self::Developer => debug::active(),
+            _ => true,
+        }
     }
 }
 
@@ -302,6 +332,12 @@ enum OptionsAction {
     MouseCapture,
     /// [`Prefs::ui_integer_scale`].
     UiScale,
+    /// The next F-key for [`Prefs::menu_key`].
+    MenuKey,
+    /// Debug mode's god mode.
+    GodMode,
+    /// Debug mode's held waves.
+    HoldWaves,
     /// A tab of the bar.
     Tab(OptionsTab),
     /// A graphics preset ([`gfxpresets`]).
@@ -501,6 +537,8 @@ enum Label {
     Display,
     /// The preset line: the matching preset or "Custom".
     Preset,
+    /// The profile's gold, classes and highest level.
+    Progress,
 }
 
 /// The dimmed full-screen layer holding the window, hidden until opened.
@@ -642,6 +680,10 @@ fn panel(commands: &mut Commands, fonts: &kit::KitFonts) -> Entity {
                 page(frame, OptionsTab::Video, |p| video_page(p, fonts));
                 page(frame, OptionsTab::Graphics, |p| graphics_page(p, fonts));
                 page(frame, OptionsTab::Controls, |p| controls_page(p, fonts));
+                page(frame, OptionsTab::Progress, |p| progress_page(p, fonts));
+                if debug::active() {
+                    page(frame, OptionsTab::Developer, |p| developer_page(p, fonts));
+                }
 
                 frame
                     .spawn(Node {
@@ -664,7 +706,7 @@ fn tab_bar(frame: &mut ChildSpawnerCommands, fonts: &kit::KitFonts) {
         .spawn(Node {
             width: Val::Percent(100.0),
             justify_content: JustifyContent::Center,
-            column_gap: Val::Px(8.0),
+            column_gap: Val::Px(4.0),
             ..default()
         })
         .with_children(|bar| {
@@ -676,7 +718,7 @@ fn tab_bar(frame: &mut ChildSpawnerCommands, fonts: &kit::KitFonts) {
                     tab.label(),
                     None,
                     Node {
-                        min_width: Val::Px(96.0),
+                        min_width: Val::Px(70.0),
                         height: Val::Px(28.0),
                         ..default()
                     },
@@ -792,13 +834,57 @@ fn controls_page(p: &mut ChildSpawnerCommands, fonts: &kit::KitFonts) {
             (OptionsAction::CameraShake, "Camera shake: On"),
         ],
     );
+    section(p, fonts, "Menu");
+    button_row(
+        p,
+        fonts,
+        190.0,
+        &[(OptionsAction::MenuKey, "Menu key: F10")],
+    );
     // The browser cannot confine the cursor.
     #[cfg(not(target_arch = "wasm32"))]
     {
         section(p, fonts, "Mouse");
-        button_row(p, fonts, 190.0, &[(OptionsAction::MouseCapture, "Hold mouse: On")]);
-        note(p, fonts, "Keeps the cursor in the window while you play", ());
+        button_row(
+            p,
+            fonts,
+            190.0,
+            &[(OptionsAction::MouseCapture, "Hold mouse: On")],
+        );
+        note(
+            p,
+            fonts,
+            "Keeps the cursor in the window while you play",
+            (),
+        );
     }
+}
+
+/// The profile: there is one, and it saves itself.
+fn progress_page(p: &mut ChildSpawnerCommands, fonts: &kit::KitFonts) {
+    p.spawn(kit::label(fonts, "Progress"));
+    note(p, fonts, "", Label::Progress);
+    note(
+        p,
+        fonts,
+        "Saved by itself after every run and every purchase",
+        (),
+    );
+}
+
+/// The debug mode's switches; its F-keys stay ([`super::debug`]).
+fn developer_page(p: &mut ChildSpawnerCommands, fonts: &kit::KitFonts) {
+    p.spawn(kit::label(fonts, "Cheats"));
+    button_row(
+        p,
+        fonts,
+        190.0,
+        &[
+            (OptionsAction::GodMode, "God mode: On"),
+            (OptionsAction::HoldWaves, "Waves: running"),
+        ],
+    );
+    note(p, fonts, "F-keys: see the debug overlay (F8)", ());
 }
 
 /// The display mode and the frame budget (native only).
@@ -815,7 +901,12 @@ fn video_page(p: &mut ChildSpawnerCommands, fonts: &kit::KitFonts) {
         ],
     );
     note(p, fonts, "", Label::Display);
-    button_row(p, fonts, 190.0, &[(OptionsAction::UiScale, "UI scale: Fit")]);
+    button_row(
+        p,
+        fonts,
+        190.0,
+        &[(OptionsAction::UiScale, "UI scale: Fit")],
+    );
     note(p, fonts, "Alt+Enter switches windowed and fullscreen", ());
 
     section(p, fonts, "Performance");
@@ -1079,6 +1170,52 @@ fn option_clicks(
             prefs.ui_integer_scale = !prefs.ui_integer_scale;
             prefs.save();
         }
+        OptionsAction::MenuKey if !off => {
+            prefs.menu_key = prefs.menu_key_number() % 11 + 1;
+            prefs.save();
+        }
+        OptionsAction::MenuKey => {}
+        OptionsAction::GodMode => debug::toggle_god(),
+        OptionsAction::HoldWaves => debug::toggle_waves(),
+    }
+}
+
+/// The menu key: opens the window over the pick screen or the pause screen, pauses a run to open
+/// it, and closes it again. Not over the level-up cards or the results, and not in an automated
+/// run.
+fn menu_key(
+    keys: Res<ButtonInput<KeyCode>>,
+    prefs: Res<Prefs>,
+    auto: Option<Res<super::auto::Auto>>,
+    phase: Res<State<Phase>>,
+    mut next: ResMut<NextState<Phase>>,
+    mut ui: ResMut<OptionsUi>,
+) {
+    if auto.is_some() || !keys.just_pressed(prefs.menu_keycode()) {
+        return;
+    }
+    if ui.open {
+        ui.open = false;
+        return;
+    }
+    match phase.get() {
+        Phase::Menu | Phase::Paused => ui.open = true,
+        Phase::Playing => {
+            ui.open = true;
+            ui.resume = true;
+            next.set(Phase::Paused);
+        }
+        Phase::LevelUp | Phase::GameOver => {}
+    }
+}
+
+/// The window the menu key opened in a run has closed: back into the run.
+fn resume(phase: Res<State<Phase>>, mut next: ResMut<NextState<Phase>>, mut ui: ResMut<OptionsUi>) {
+    if ui.resume && !ui.open {
+        ui.resume = false;
+        if *phase.get() == Phase::Paused {
+            next.set(Phase::Playing);
+        }
     }
 }
 
@@ -1147,6 +1284,7 @@ fn refresh(
     ui: Res<OptionsUi>,
     cvars: Res<Cvars>,
     prefs: Res<Prefs>,
+    profile: Option<Res<Profile>>,
     mut panel: Query<&mut Node, (With<OptionsPanel>, Without<Fill>, Without<Thumb>)>,
     mut pages: Query<(&Page, &mut Node), (Without<OptionsPanel>, Without<Fill>, Without<Thumb>)>,
     mut fills: Query<(&Fill, &mut Node), Without<Thumb>>,
@@ -1200,6 +1338,7 @@ fn refresh(
                 Some(p) => format!("Preset: {}", p.label()),
                 None => "Preset: Custom".to_string(),
             },
+            Label::Progress => profile.as_deref().map_or(String::new(), progress_line),
         };
         if text.0 != want {
             text.0 = want;
@@ -1210,6 +1349,7 @@ fn refresh(
     for (button, action, mut state) in &mut buttons {
         // The text of a graphics button, built here so the match below can borrow it.
         let choice_caption: String;
+        let key_caption: String;
         // (disabled, selected, caption): the display button of the current mode shows as picked.
         let (off, picked, caption) = match *action {
             OptionsAction::Mute => (
@@ -1275,6 +1415,28 @@ fn refresh(
                     "UI scale: Fit"
                 }),
             ),
+            OptionsAction::MenuKey => {
+                key_caption = format!("Menu key: F{}", prefs.menu_key_number());
+                (menu_key_env().is_some(), false, Some(key_caption.as_str()))
+            }
+            OptionsAction::GodMode => (
+                false,
+                debug::god(),
+                Some(if debug::god() {
+                    "God mode: On"
+                } else {
+                    "God mode: Off"
+                }),
+            ),
+            OptionsAction::HoldWaves => (
+                false,
+                debug::waves_held(),
+                Some(if debug::waves_held() {
+                    "Waves: held"
+                } else {
+                    "Waves: running"
+                }),
+            ),
             OptionsAction::Windowed => (launch_owned, !fullscreen, None),
             OptionsAction::Fullscreen => (launch_owned, fullscreen, None),
             OptionsAction::Tab(tab) => (false, ui.tab == tab, None),
@@ -1301,6 +1463,17 @@ fn refresh(
             }
         }
     }
+}
+
+/// The Saves tab's summary of the profile.
+fn progress_line(p: &Profile) -> String {
+    format!(
+        "Gold {}, classes {}/{}, highest level {}",
+        p.gold,
+        p.classes.iter().filter(|c| **c).count(),
+        p.classes.len(),
+        p.characters.iter().map(|c| c.level).max().unwrap_or(1),
+    )
 }
 
 /// A window the player resized by dragging an edge is remembered as the windowed size
@@ -1339,5 +1512,42 @@ fn remember_windowed_size(
     if stored != Some(size) {
         cvars.set("gxResolution", &format!("{}x{}", size.x, size.y));
         cvars.commit_latched();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy::state::app::StatesPlugin;
+
+    fn press(app: &mut App) -> Phase {
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::F10);
+        app.update();
+        let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+        keys.release(KeyCode::F10);
+        keys.clear();
+        app.update();
+        *app.world().resource::<State<Phase>>().get()
+    }
+
+    #[test]
+    fn the_menu_key_pauses_a_run_and_closing_goes_back_into_it() {
+        let mut app = App::new();
+        app.add_plugins(StatesPlugin)
+            .init_state::<Phase>()
+            .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<OptionsUi>()
+            .insert_resource(Prefs::default())
+            .add_systems(Update, (menu_key, resume).chain());
+        app.world_mut()
+            .resource_mut::<NextState<Phase>>()
+            .set(Phase::Playing);
+        app.update();
+        assert_eq!(press(&mut app), Phase::Paused);
+        assert!(app.world().resource::<OptionsUi>().open);
+        assert_eq!(press(&mut app), Phase::Playing);
+        assert!(!app.world().resource::<OptionsUi>().open);
     }
 }

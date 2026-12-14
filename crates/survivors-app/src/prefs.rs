@@ -37,9 +37,33 @@ pub(crate) struct Prefs {
     pub death_fade: bool,
     /// The cursor is held inside the window while a run is played ([`super::display`]).
     pub mouse_capture: bool,
+    /// The F-key that opens the options window anywhere in the game, 1..=11 (F12 takes a
+    /// screenshot); [`Prefs::menu_key_number`] is the one in effect.
+    pub menu_key: u8,
     /// The UI scales by a whole factor instead of fitting the window's height exactly
     /// ([`super::display::ui_scale`]).
     pub ui_integer_scale: bool,
+}
+
+pub(crate) const DEFAULT_MENU_KEY: u8 = 10;
+const F_KEYS: [KeyCode; 11] = [
+    KeyCode::F1,
+    KeyCode::F2,
+    KeyCode::F3,
+    KeyCode::F4,
+    KeyCode::F5,
+    KeyCode::F6,
+    KeyCode::F7,
+    KeyCode::F8,
+    KeyCode::F9,
+    KeyCode::F10,
+    KeyCode::F11,
+];
+
+/// `$WOW_SURVIVORS_MENU_KEY` (`--menu-key`), when the launch names the menu's key.
+pub(crate) fn menu_key_env() -> Option<u8> {
+    benilla_app::survivors_host::webenv::var("WOW_SURVIVORS_MENU_KEY")
+        .and_then(|v| v.trim().parse().ok())
 }
 
 /// The post-process anti-aliasing on the world camera. MSAA is separate: the engine's
@@ -68,11 +92,26 @@ impl Default for Prefs {
             death_fade: true,
             mouse_capture: true,
             ui_integer_scale: false,
+            menu_key: DEFAULT_MENU_KEY,
         }
     }
 }
 
 impl Prefs {
+    /// The menu's F-key: the launch option over the saved one, F10 when that is no F1..F11.
+    pub fn menu_key_number(&self) -> u8 {
+        let n = menu_key_env().unwrap_or(self.menu_key);
+        if (1..=F_KEYS.len() as u8).contains(&n) {
+            n
+        } else {
+            DEFAULT_MENU_KEY
+        }
+    }
+
+    pub fn menu_keycode(&self) -> KeyCode {
+        F_KEYS[self.menu_key_number() as usize - 1]
+    }
+
     fn path() -> Option<std::path::PathBuf> {
         crate::state_home().map(|h| h.join("survivors-prefs.toml"))
     }
@@ -89,7 +128,8 @@ impl Prefs {
         let Some(path) = Self::path() else { return };
         match toml::to_string(self) {
             Ok(text) => {
-                if let Err(e) = benilla_app::survivors_host::local_state::write_atomic(&path, &text) {
+                if let Err(e) = benilla_app::survivors_host::local_state::write_atomic(&path, &text)
+                {
                     warn!("survivors: prefs not saved ({e})");
                 }
             }
@@ -139,6 +179,25 @@ mod tests {
         assert!(!prefs.dynamic_scale && !prefs.show_fps);
         assert_eq!(prefs.anti_alias, AntiAlias::Off);
         assert!(prefs.grade && prefs.hit_flash && prefs.death_fade);
+    }
+
+    #[test]
+    fn the_menu_key_defaults_to_f10_and_survives_a_save() {
+        let old: Prefs = toml::from_str("camera_shake = false\n").unwrap();
+        assert_eq!(old.menu_keycode(), KeyCode::F10);
+        let text = toml::to_string(&Prefs { menu_key: 7, ..old }).unwrap();
+        assert_eq!(
+            toml::from_str::<Prefs>(&text).unwrap().menu_keycode(),
+            KeyCode::F7
+        );
+        assert_eq!(
+            Prefs {
+                menu_key: 12,
+                ..old
+            }
+            .menu_keycode(),
+            KeyCode::F10
+        );
     }
 
     #[test]

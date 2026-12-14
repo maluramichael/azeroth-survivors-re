@@ -769,8 +769,8 @@ fn touch_shrines(
     }
 }
 
-/// Debug mode's F4: stand 18 yards from the nearest post, on the side of the arena's centre. (F10
-/// and F11 step the picture there.)
+/// Debug mode's F4: stand 18 yards from the nearest post, on the side of the arena's centre. (F11
+/// steps the picture there.)
 fn debug_to_post(
     keys: Res<ButtonInput<KeyCode>>,
     selection: Res<Selection>,

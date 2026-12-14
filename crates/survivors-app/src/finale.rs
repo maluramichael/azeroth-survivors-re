@@ -414,7 +414,7 @@ pub(super) fn finale_slain(
 }
 
 /// Debug mode's F3 drops the finale where it stands, as a kill without its count, to photograph
-/// the portal and the bonus boss (F4 jumps to a guard post, F10 and F11 step the anti-aliasing,
+/// the portal and the bonus boss (F4 jumps to a guard post, F11 steps the anti-aliasing,
 /// F12 is the screenshot).
 fn drop_finale(
     keys: Res<ButtonInput<KeyCode>>,

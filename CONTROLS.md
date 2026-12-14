@@ -31,6 +31,7 @@
 | Paused | **Esc** | resume |
 | Menu / Paused | **Options** button | sound volumes (drag a slider), mute, camera, windowed or fullscreen, Hold mouse (keep the cursor in the window while playing) and UI scale (Fit or Integer); kept across restarts |
 | Options | **Esc** (or **Close**) | close the options |
+| Menu / Playing / Paused | **F10** | open the options from anywhere; in a run it pauses, and closing goes back into the run. The key is set on the Controls tab or with `--menu-key 1..11` |
 | Game over | **Enter** (or **Play again**) | back to the menu |
 | Any | minimap **+ / −** / minimize | minimap zoom / collapse |
 | Any | **F12** | screenshot, into the `--shots` folder or `Screenshots` in the state folder |
