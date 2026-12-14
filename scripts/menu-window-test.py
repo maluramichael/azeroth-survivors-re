@@ -8,8 +8,8 @@ real mouse and keyboard are never touched. Needs a built game and client data.
     uv run --no-project scripts/menu-window-test.py --shots <dir>
 
 Fails when an F10 leaves the window's thread in a menu loop; whether the Options window opens and
-the run pauses is read off the shots. Mouse clicks are not covered: winit asks for WM_MOUSELEAVE,
-which Windows sends at once while the real cursor is elsewhere.
+the run pauses is read off the shots. Mouse clicks are not covered: posted ones did not arrive,
+probably because winit asks for WM_MOUSELEAVE and the real cursor is elsewhere (not verified).
 """
 import argparse
 import ctypes
