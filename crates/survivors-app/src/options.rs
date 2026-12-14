@@ -78,7 +78,7 @@ pub(super) fn plugin(app: &mut App) {
             build,
             pause_button,
             option_clicks,
-            menu_key,
+            menu_key.run_if(menu_allowed),
             resume,
             drag,
             refresh,
@@ -1178,6 +1178,13 @@ fn option_clicks(
         OptionsAction::GodMode => debug::toggle_god(),
         OptionsAction::HoldWaves => debug::toggle_waves(),
     }
+}
+
+/// The menu key stays shut in a background run, where nobody is at the desk. A test opens it
+/// with `WOW_SURVIVORS_MENU_TEST=1`.
+fn menu_allowed() -> bool {
+    !benilla_world::bgwin::background_run()
+        || std::env::var("WOW_SURVIVORS_MENU_TEST").as_deref() == Ok("1")
 }
 
 /// The menu key: opens the window over the pick screen or the pause screen, pauses a run to open
