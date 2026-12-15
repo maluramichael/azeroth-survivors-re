@@ -19,7 +19,7 @@ use super::{HeroState, Owned, Phase, Rng, Run, Selection, Stats};
 
 const GOLD: Color = Color::srgb(1.0, 0.82, 0.0);
 /// The mobility button's edge, an action button's 36 units.
-const MOBILITY_SIZE: f32 = 40.0;
+const MOBILITY_SIZE: f32 = 36.0;
 const EDGE: Color = Color::srgb(0.55, 0.45, 0.25);
 const BUTTON: Color = Color::srgba(0.18, 0.06, 0.04, 0.95);
 const BUTTON_HOT: Color = Color::srgba(0.36, 0.12, 0.06, 0.98);
@@ -462,6 +462,7 @@ pub(super) fn setup_hud(
             Visibility::Hidden,
         ))
         .with_children(|root| {
+            super::wowkit::spawn_bar(root);
             // `MainMenuExpBar`, 1024×13 at the bottom centre. The reference stacks it on the
             // 40-unit action bar; with no action bar here it rests on the screen's edge.
             root.spawn((
@@ -470,7 +471,8 @@ pub(super) fn setup_hud(
                 Node {
                     position_type: PositionType::Absolute,
                     left: Val::Percent(50.0),
-                    bottom: Val::Px(0.0),
+                    // On the main bar's art ([`super::wowkit::spawn_bar`]), 43 units tall.
+                    bottom: Val::Px(40.0),
                     margin: UiRect::left(Val::Px(-512.0)),
                     width: Val::Px(1024.0),
                     height: Val::Px(13.0),
@@ -514,7 +516,7 @@ pub(super) fn setup_hud(
                             ..default()
                         },
                         UiArt::crop(
-                            "Interface\\MainMenuBar\\UI-MainMenuBar-Dwarf",
+                            "Interface\\MainMenuBar\\UI-MainMenuBar-Human",
                             [0.0, 1.0, top, top + 0.039_062_5],
                         ),
                     ));
@@ -548,24 +550,34 @@ pub(super) fn setup_hud(
                     ));
                 });
             });
+            // The spells sit on the main bar's first slots: 36-unit buttons, 42 apart, from 11
+            // units in (`MainMenuBar.xml`).
+            root.spawn((
+                AbilityRow,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Percent(50.0),
+                    bottom: Val::Px(4.0),
+                    margin: UiRect::left(Val::Px(-501.0)),
+                    column_gap: Val::Px(6.0),
+                    ..default()
+                },
+            ));
             minimap::spawn_cluster(root, f, &map);
-            // The mobility button: a 36-unit action slot in `UI-Quickslot2`, its key over it.
+            // The mobility button: the bar's seventh slot (after the six spells, 42 apart), in
+            // `UI-Quickslot2`, its key in the corner as on any action button.
             root.spawn((
                 MobilitySlot,
                 Node {
                     position_type: PositionType::Absolute,
                     left: Val::Percent(50.0),
-                    bottom: Val::Px(24.0),
-                    margin: UiRect::left(Val::Px(-MOBILITY_SIZE / 2.0)),
-                    flex_direction: FlexDirection::Column,
-                    align_items: AlignItems::Center,
-                    row_gap: Val::Px(2.0),
+                    bottom: Val::Px(4.0),
+                    margin: UiRect::left(Val::Px(-501.0 + 6.0 * 42.0)),
                     display: Display::None,
                     ..default()
                 },
             ))
             .with_children(|col| {
-                col.spawn(centered(f, "F", 18.0, Color::WHITE));
                 col.spawn((
                     Node {
                         width: Val::Px(MOBILITY_SIZE),
@@ -615,6 +627,15 @@ pub(super) fn setup_hud(
                         MaterialNode(handle.clone()),
                         MobilitySweep(handle),
                     ));
+                    slot.spawn((
+                        Node {
+                            position_type: PositionType::Absolute,
+                            top: Val::Px(0.0),
+                            right: Val::Px(2.0),
+                            ..default()
+                        },
+                        text(f, "F", 12.0, Color::WHITE),
+                    ));
                 });
             });
             root.spawn(Node {
@@ -634,28 +655,26 @@ pub(super) fn setup_hud(
                 .with_children(|col| {
                     // Under the unit frames ([`super::frames`]).
                     col.spawn((
-                        AbilityRow,
+                        PassiveRow,
                         Node {
                             column_gap: Val::Px(4.0),
                             margin: UiRect::top(Val::Px(74.0)),
                             ..default()
                         },
                     ));
-                    col.spawn((
-                        PassiveRow,
-                        Node {
-                            column_gap: Val::Px(4.0),
-                            ..default()
-                        },
-                    ));
                 });
                 // The clock, with the level, the kill count and the gold on one line under it.
-                row.spawn(Node {
-                    flex_direction: FlexDirection::Column,
-                    align_items: AlignItems::Center,
-                    row_gap: Val::Px(0.0),
-                    ..default()
-                })
+                row.spawn((
+                    Node {
+                        flex_direction: FlexDirection::Column,
+                        align_items: AlignItems::Center,
+                        row_gap: Val::Px(0.0),
+                        min_width: Val::Px(200.0),
+                        padding: UiRect::axes(Val::Px(16.0), Val::Px(8.0)),
+                        ..default()
+                    },
+                    super::wowkit::WowFrame(super::wowkit::FrameKind::Tooltip),
+                ))
                 .with_children(|col| {
                     col.spawn((TimerText, centered(f, "00:00", 34.0, Color::WHITE)));
                     col.spawn((
@@ -1626,7 +1645,7 @@ pub(super) fn refresh_hud(
                 run.abilities
                     .iter()
                     .enumerate()
-                    .map(|(i, o)| (o.def.spell, o.level, 40.0, TipFor::Ability(i)))
+                    .map(|(i, o)| (o.def.spell, o.level, 36.0, TipFor::Ability(i)))
                     .collect()
             } else {
                 run.passives
@@ -1640,11 +1659,13 @@ pub(super) fn refresh_hud(
                     TipFor::Ability(i) => Some(*i),
                     _ => None,
                 };
+                // A spell fills its action button; a passive keeps a thin rim.
+                let rim = if ability.is_some() { 0.0 } else { 1.0 };
                 row.spawn((
                     Node {
                         width: Val::Px(size),
                         height: Val::Px(size),
-                        border: UiRect::all(Val::Px(1.0)),
+                        border: UiRect::all(Val::Px(rim)),
                         ..default()
                     },
                     BorderColor::all(EDGE),
@@ -1652,7 +1673,7 @@ pub(super) fn refresh_hud(
                     tip,
                 ))
                 .with_children(|slot| {
-                    slot.spawn(icon(spell, size - 2.0));
+                    slot.spawn(icon(spell, size - 2.0 * rim));
                     // The cooldown sweep sits over the icon, under the level text.
                     if let Some(i) = ability {
                         let handle = sweeps.add(SweepUiMaterial { sweep: 0.0 });

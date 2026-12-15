@@ -19,12 +19,12 @@ pub(super) const RARE: Color = Color::srgb(0.0, 0.439, 0.867);
 pub(super) const EPIC: Color = Color::srgb(0.639, 0.208, 0.933);
 pub(super) const LEGENDARY: Color = Color::srgb(1.0, 0.502, 0.0);
 
-const CARD_W: f32 = 250.0;
+const CARD_W: f32 = 270.0;
 /// A hand of four (the perk) gets narrower cards so the row still fits a 1024-wide screen.
-const CARD_W_FOUR: f32 = 220.0;
+const CARD_W_FOUR: f32 = 236.0;
 /// Gold per level for skipping a hand.
 pub(super) const SKIP_GOLD_PER_LEVEL: u32 = 10;
-const CARD_H: f32 = 370.0;
+const CARD_H: f32 = 410.0;
 /// Seconds between one card landing and the next.
 const DEAL_STAGGER: f32 = 0.09;
 const DEAL_SECS: f32 = 0.38;
@@ -175,16 +175,6 @@ pub(super) enum LevelUpAction {
     Banish(usize),
     Reroll,
     Skip,
-}
-
-/// Upper case with a space between the letters, the closest thing to letter-spacing the text
-/// has: "UNCOMMON" becomes "U N C O M M O N".
-fn spaced(s: &str) -> String {
-    s.to_uppercase()
-        .chars()
-        .map(String::from)
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 
 fn font_at(font: &Handle<Font>, size: f32) -> TextFont {
@@ -380,22 +370,21 @@ pub(super) fn deal_cards(
                             flex_direction: FlexDirection::Column,
                             align_items: AlignItems::Center,
                             padding: UiRect::new(
-                                Val::Px(14.0),
-                                Val::Px(14.0),
-                                Val::Px(12.0),
-                                Val::Px(10.0),
+                                Val::Px(24.0),
+                                Val::Px(24.0),
+                                Val::Px(30.0),
+                                Val::Px(22.0),
                             ),
                             row_gap: Val::Px(6.0),
-                            border: UiRect::all(Val::Px(2.0)),
-                            border_radius: BorderRadius::all(Val::Px(10.0)),
                             ..default()
                         },
-                        // Near-black, lit from the top in the rarity's colour.
+                        // The client's own dialog frame, dressed on once the archives are up.
+                        crate::wowkit::WowFrame(crate::wowkit::FrameKind::Dialog),
+                        // Until then: near-black, lit from the top in the rarity's colour.
                         BackgroundGradient::from(LinearGradient::to_bottom(vec![
                             ColorStop::percent(dark.mix(&rc, 0.18).with_alpha(0.97), 0.0),
                             ColorStop::percent(dark.with_alpha(0.97), 100.0),
                         ])),
-                        BorderColor::all(rc),
                         BoxShadow::new(
                             rc.with_alpha(0.0),
                             Val::Px(0.0),
@@ -483,7 +472,29 @@ pub(super) fn deal_cards(
                                 SpellIcon(card.spell),
                             ));
                         });
-                        c.spawn(wrapped(f, spaced(rarity.label()), 12.0, rc));
+                        // The dialog's header band, over the top edge, carrying the rarity.
+                        c.spawn((
+                            hud::UiArt::crop(
+                                "Interface\\DialogFrame\\UI-DialogBox-Header",
+                                [0.0, 1.0, 0.0, 0.5],
+                            ),
+                            ImageNode::default(),
+                            Node {
+                                position_type: PositionType::Absolute,
+                                top: Val::Px(-16.0),
+                                left: Val::Percent(50.0),
+                                margin: UiRect::left(Val::Px(-128.0)),
+                                width: Val::Px(256.0),
+                                height: Val::Px(32.0),
+                                justify_content: JustifyContent::Center,
+                                align_items: AlignItems::Center,
+                                ..default()
+                            },
+                            bevy::ui::FocusPolicy::Pass,
+                        ))
+                        .with_children(|hd| {
+                            hd.spawn(kit::body(kf, rarity.label(), 14.0, rc));
+                        });
                         c.spawn(wrapped(f, card.name, 22.0, rc));
                         c.spawn(wrapped(f, card.tag, 13.0, kit::MUTED));
                         c.spawn((

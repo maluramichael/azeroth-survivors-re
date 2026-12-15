@@ -87,7 +87,9 @@ pub(crate) struct KitSubCaption;
 
 pub(crate) fn plugin(app: &mut App) {
     app.add_systems(Startup, load_fonts)
-        .add_systems(Update, kit_visuals);
+        .init_resource::<crate::wowkit::WowArt>()
+        .add_systems(Update, (crate::wowkit::skin_frames, crate::wowkit::skin_buttons, kit_visuals).chain())
+        .add_systems(OnEnter(crate::Phase::LevelUp), crate::wowkit::level_up_sound);
 }
 
 fn load_fonts(mut commands: Commands, assets: Res<AssetServer>) {
@@ -146,6 +148,7 @@ pub(crate) fn panel(node: Node) -> impl Bundle {
             ..node
         },
         vertical(PANEL_TOP, PANEL_BOTTOM),
+        crate::wowkit::WowFrame(crate::wowkit::FrameKind::Tooltip),
         BorderColor::all(PANEL_EDGE),
         BoxShadow::new(
             Color::srgba(0.0, 0.0, 0.0, 0.7),
@@ -241,6 +244,7 @@ pub(crate) fn button(
     parent
         .spawn((
             Button,
+            crate::wowkit::WowButton,
             KitButton {
                 style,
                 ..default()
@@ -308,43 +312,74 @@ pub(crate) fn stat_box(
 type Painted<'a> = (
     &'a KitButton,
     &'a Interaction,
-    &'a mut BackgroundGradient,
-    &'a mut BorderColor,
+    Option<&'a mut BackgroundGradient>,
+    Option<&'a mut BorderColor>,
+    Option<&'a mut ImageNode>,
     &'a Children,
 );
 
-/// Repaint every kit button whose state or hover changed: edge, fill and caption colour.
+/// WoW's `GameFontNormal` gold, the caption of a panel button.
+const BTN_GOLD: Color = Color::srgb(1.0, 0.82, 0.0);
+
+/// Repaint every kit button whose state or hover changed: the panel-button art and the caption
+/// colour, or edge and fill while the archives are not up.
 fn kit_visuals(
-    mut buttons: Query<Painted, Or<(Changed<KitButton>, Changed<Interaction>)>>,
+    art: Res<crate::wowkit::WowArt>,
+    mut buttons: Query<Painted, Or<(Changed<KitButton>, Changed<Interaction>, Added<ImageNode>)>>,
     mut captions: Query<&mut TextColor, With<KitCaption>>,
 ) {
-    for (button, interaction, mut fill, mut edge, children) in &mut buttons {
+    use crate::wowkit::BtnState;
+    for (button, interaction, fill, edge, image, children) in &mut buttons {
         let hot = !button.disabled && *interaction != Interaction::None;
-        let (top, bottom) = if button.disabled {
-            BTN_FILL_OFF
-        } else if button.selected {
-            BTN_FILL_ON
-        } else if hot {
-            BTN_FILL_HOT
-        } else {
-            BTN_FILL
-        };
-        *fill = vertical(top, bottom);
-        *edge = BorderColor::all(if button.disabled {
-            BTN_EDGE.with_alpha(0.4)
-        } else if button.selected {
-            BTN_EDGE_ON
-        } else if hot || button.style == KitStyle::Primary {
-            BTN_EDGE_HOT
-        } else {
-            BTN_EDGE
-        });
+        let pressed = !button.disabled && *interaction == Interaction::Pressed;
+        if let Some(mut fill) = fill {
+            let (top, bottom) = if button.disabled {
+                BTN_FILL_OFF
+            } else if button.selected {
+                BTN_FILL_ON
+            } else if hot {
+                BTN_FILL_HOT
+            } else {
+                BTN_FILL
+            };
+            *fill = vertical(top, bottom);
+        }
+        if let Some(mut edge) = edge {
+            *edge = BorderColor::all(if button.disabled {
+                BTN_EDGE.with_alpha(0.4)
+            } else if button.selected {
+                BTN_EDGE_ON
+            } else if hot || button.style == KitStyle::Primary {
+                BTN_EDGE_HOT
+            } else {
+                BTN_EDGE
+            });
+        }
+        if let Some(mut image) = image {
+            let state = if button.disabled {
+                BtnState::Off
+            } else if pressed || button.selected {
+                BtnState::Down
+            } else {
+                BtnState::Up
+            };
+            if let Some(h) = art.button(state) {
+                image.image = h;
+            }
+            // The reference lights a hovered button with `UI-Panel-Button-Highlight` added on top;
+            // a brighter tint stands in for it.
+            image.color = if hot && !pressed {
+                Color::linear_rgb(1.5, 1.35, 1.35)
+            } else {
+                Color::WHITE
+            };
+        }
         let color = if button.disabled {
             DISABLED
         } else if button.selected || button.style == KitStyle::Primary {
-            TITLE
+            Color::WHITE
         } else {
-            CREAM
+            BTN_GOLD
         };
         for child in children.iter() {
             if let Ok(mut c) = captions.get_mut(child) {

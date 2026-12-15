@@ -106,6 +106,26 @@ def font(size):
     return ImageFont.load_default(size)
 
 
+RE_RED = (196, 30, 36, 255)
+
+
+def badge(img, small=False):
+    """The red "re" badge every re project carries (playbook section 14): bottom right on the big
+    sizes, across the whole tile on 16 and 24 px where nothing else would read."""
+    img = img.copy()
+    d = ImageDraw.Draw(img)
+    if small:
+        box = (S * 0.06, S * 0.2, S * 0.94, S * 0.8)
+        text_h = S * 0.4
+    else:
+        box = (S * 0.46, S * 0.64, S * 0.95, S * 0.94)
+        text_h = S * 0.2
+    d.rounded_rectangle(box, radius=(box[3] - box[1]) * 0.28, fill=RE_RED, outline=(255, 255, 255, 255), width=round(S / 32))
+    f = ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", round(text_h * 1.45))
+    d.text(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2), "re", font=f, fill=(255, 255, 255, 255), anchor="mm")
+    return img
+
+
 def splash(icon):
     w, h = 720, 360
     img = radial(w, (70, 18, 10, 255), (10, 4, 4, 255), power=0.9).resize((w, h))
@@ -122,11 +142,15 @@ def splash(icon):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    big = medallion()
+    art = medallion()
+    big = badge(art)
+    small = badge(art, small=True)
     icon = big.resize((256, 256), Image.LANCZOS)
     icon.save(OUT / "icon.png")
-    big.save(OUT / "icon.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-    splash(big).convert("RGB").save(OUT / "splash.png")
+    # One frame per size: the small two carry only the badge.
+    frames = {n: (small if n <= 24 else big).resize((n, n), Image.LANCZOS) for n in (16, 24, 32, 48, 64, 128, 256)}
+    frames[256].save(OUT / "icon.ico", sizes=[(n, n) for n in frames], append_images=[f for n, f in frames.items() if n != 256])
+    splash(art).convert("RGB").save(OUT / "splash.png")
     print("wrote", *(p.name for p in OUT.iterdir()))
 
 

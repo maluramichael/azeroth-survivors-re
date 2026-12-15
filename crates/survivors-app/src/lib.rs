@@ -44,6 +44,7 @@ mod hero;
 mod hud;
 mod items;
 mod kit;
+mod wowkit;
 mod loottables;
 mod menu;
 mod minimap;
