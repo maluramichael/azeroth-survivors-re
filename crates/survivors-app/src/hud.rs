@@ -34,6 +34,9 @@ pub(super) struct HudRoot;
 pub(super) struct LevelUpRoot;
 #[derive(Component)]
 pub(super) struct PauseRoot;
+/// The pause menu's dialog frame, inside [`PauseRoot`]; the Options button joins its buttons.
+#[derive(Component)]
+pub(super) struct PauseMenu;
 #[derive(Component)]
 pub(super) struct OverRoot;
 #[derive(Component)]
@@ -920,28 +923,83 @@ pub(super) fn setup_hud(
             bevy::ui::FocusPolicy::Pass,
         ))
         .with_children(|root| {
-            root.spawn(centered(f, "Paused", 46.0, GOLD));
-            for (label, action) in [
-                ("Resume", UiAction::Resume),
-                ("Abandon run", UiAction::MainMenu),
-                ("Quit game", UiAction::Quit),
-            ] {
-                root.spawn((
-                    button(action, BUTTON),
-                    super::wowkit::WowButton,
+            // GameMenuFrame: the client's dialog frame with its header band. Opaque, so the
+            // world's bars do not show through between the buttons.
+            root.spawn((
+                PauseMenu,
+                super::wowkit::WowFrame(super::wowkit::FrameKind::Dialog),
+                BackgroundColor(Color::srgb(0.06, 0.05, 0.05)),
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::Center,
+                    row_gap: Val::Px(10.0),
+                    padding: UiRect::new(Val::Px(44.0), Val::Px(44.0), Val::Px(48.0), Val::Px(40.0)),
+                    ..default()
+                },
+            ))
+            .with_children(|frame| {
+                // Child 0: the header band over the top edge (Options goes in at child 2).
+                frame
+                    .spawn((
+                        UiArt::crop(
+                            "Interface\\DialogFrame\\UI-DialogBox-Header",
+                            [0.0, 1.0, 0.0, 0.5],
+                        ),
+                        ImageNode::default(),
+                        Node {
+                            position_type: PositionType::Absolute,
+                            top: Val::Px(-16.0),
+                            left: Val::Percent(50.0),
+                            margin: UiRect::left(Val::Px(-128.0)),
+                            width: Val::Px(256.0),
+                            height: Val::Px(32.0),
+                            justify_content: JustifyContent::Center,
+                            align_items: AlignItems::Center,
+                            ..default()
+                        },
+                        bevy::ui::FocusPolicy::Pass,
+                    ))
+                    .with_children(|hd| {
+                        hd.spawn(text(f, "Game Menu", 17.0, GOLD));
+                    });
+                for (label, action) in [
+                    ("Resume", UiAction::Resume),
+                    ("Abandon run", UiAction::MainMenu),
+                    ("Quit game", UiAction::Quit),
+                ] {
+                    frame
+                        .spawn((
+                            button(action, BUTTON),
+                            super::wowkit::WowButton,
+                            Node {
+                                width: Val::Px(240.0),
+                                justify_content: JustifyContent::Center,
+                                padding: UiRect::axes(Val::Px(20.0), Val::Px(8.0)),
+                                border: UiRect::all(Val::Px(2.0)),
+                                border_radius: BorderRadius::all(Val::Px(4.0)),
+                                ..default()
+                            },
+                        ))
+                        .with_children(|b| {
+                            b.spawn(text(f, label, 20.0, Color::WHITE));
+                        });
+                }
+                // An opaque backing under the frame's art: the dialog tile is see-through, and
+                // the world's bars and models must not show between the buttons.
+                frame.spawn((
                     Node {
-                        width: Val::Px(240.0),
-                        justify_content: JustifyContent::Center,
-                        padding: UiRect::axes(Val::Px(20.0), Val::Px(8.0)),
-                        border: UiRect::all(Val::Px(2.0)),
-                        border_radius: BorderRadius::all(Val::Px(4.0)),
+                        position_type: PositionType::Absolute,
+                        left: Val::Px(6.0),
+                        right: Val::Px(6.0),
+                        top: Val::Px(6.0),
+                        bottom: Val::Px(6.0),
                         ..default()
                     },
-                ))
-                .with_children(|b| {
-                    b.spawn(text(f, label, 20.0, Color::WHITE));
-                });
-            }
+                    BackgroundColor(Color::srgb(0.07, 0.05, 0.04)),
+                    ZIndex(-2),
+                    bevy::ui::FocusPolicy::Pass,
+                ));
+            });
         });
 
     // --- Results. ---

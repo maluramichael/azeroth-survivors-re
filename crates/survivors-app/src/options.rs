@@ -39,7 +39,7 @@ use bevy::ui::{FocusPolicy, RelativeCursorPosition};
 use super::display::{fullscreen_now, set_display};
 use super::framerate::{self, CAPS, SCALES};
 use super::gfxpresets::{self, Preset};
-use super::hud::{HudFont, MenuRoot, PauseRoot};
+use super::hud::{HudFont, MenuRoot, PauseMenu};
 use super::kit::{self, KitButton, KitCaption, KitStyle};
 use super::menu::MenuBuilt;
 use super::prefs::{AntiAlias, Prefs, menu_key_env};
@@ -588,7 +588,7 @@ fn display_note(cvars: &Cvars) -> String {
 fn build(
     mut commands: Commands,
     menus: Query<Entity, (With<MenuRoot>, With<MenuBuilt>, Without<OptionsBuilt>)>,
-    pauses: Query<Entity, (With<PauseRoot>, Without<OptionsBuilt>)>,
+    pauses: Query<Entity, (With<PauseMenu>, Without<OptionsBuilt>)>,
     fonts: Res<kit::KitFonts>,
     font: Res<HudFont>,
     mut ui: ResMut<OptionsUi>,
