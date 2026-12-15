@@ -168,6 +168,13 @@ pub(super) struct PendingPick(Option<(usize, f32)>);
 
 const PICK_SECS: f32 = 0.28;
 
+/// Whether every dealt card has finished its deal-in and its shine. A slow, hidden run (a few
+/// frames a second, each step capped) is slower than the wall clock, so the screenshot run waits
+/// on this instead of on seconds.
+pub(super) fn settled(cards: &Query<&Card>) -> bool {
+    !cards.is_empty() && cards.iter().all(|c| c.t >= DEAL_SECS + 0.5)
+}
+
 /// The small buttons around the cards: banish the card above, deal a new hand, skip the hand.
 #[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum LevelUpAction {
@@ -238,6 +245,7 @@ pub(super) fn deal_cards(
     spells: Option<Res<benilla_app::survivors_host::ui_action::Spells>>,
     fonts: Res<KitFonts>,
     perks: Res<RunPerks>,
+    auto: Option<Res<super::auto::Auto>>,
     rows: Query<(Entity, &ChildOf), With<hud::OfferRow>>,
     mut siblings: Query<(&ChildOf, &mut Node, &Text, Has<hud::LevelUpSub>), Without<hud::OfferRow>>,
 ) {
@@ -355,7 +363,13 @@ pub(super) fn deal_cards(
                     .spawn((
                         Card {
                             index: i,
-                            t: -(i as f32) * DEAL_STAGGER,
+                            // A self-playing run is captured from a throttled hidden window that
+                            // draws too few frames to run the deal-in: its cards start settled.
+                            t: if auto.is_some() {
+                                DEAL_SECS + 1.0
+                            } else {
+                                -(i as f32) * DEAL_STAGGER
+                            },
                             hover: 0.0,
                             tilt: Vec2::ZERO,
                             picked: None,

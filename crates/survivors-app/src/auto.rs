@@ -317,8 +317,11 @@ pub(super) fn drive(
     mut rng: ResMut<Rng>,
     loading: Res<benilla_app::survivors_host::loading_screen::LoadingScreen>,
     mut talents: ResMut<super::talents::TalentsUi>,
-    heroes: Query<&Transform, With<Hero>>,
-    enemies: Query<&Enemy>,
+    (heroes, enemies, cards): (
+        Query<&Transform, With<Hero>>,
+        Query<&Enemy>,
+        Query<&super::cards::Card>,
+    ),
     (role, map, route_run): (
         Res<super::NetRole>,
         Res<super::worldmap::WorldMapUi>,
@@ -434,10 +437,14 @@ pub(super) fn drive(
         }
         Phase::LevelUp => {
             // After the deal-in, so the shot shows the cards settled.
-            if auto.wait > 1.2 && (run.level <= 3 || run.level == 10) {
+            // A hidden run draws about a frame a second, and the frames after the cards spawn
+            // skin them (the client frame needs a few), so a shot level waits longer.
+            let settled = super::cards::settled(&cards);
+            let shot_level = run.level <= 3 || run.level == 10;
+            if settled && shot_level && auto.wait > 8.0 {
                 auto.capture_once(&mut commands, format!("levelup-{}", run.level));
             }
-            if auto.wait > 1.6 {
+            if auto.wait > if shot_level { 10.0 } else { 1.6 } {
                 let n = offer.len().max(1);
                 let i = (rng.range(0.0, n as f32) as usize).min(n - 1);
                 hud::pick(i, &mut run, &mut offer, &mut rng, &mut next);
