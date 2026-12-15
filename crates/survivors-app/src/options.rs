@@ -600,6 +600,7 @@ fn build(
             .spawn((
                 PauseButton,
                 Button,
+                crate::wowkit::WowButton,
                 BackgroundColor(PAUSE_BUTTON),
                 BorderColor::all(PAUSE_EDGE),
                 Node {
@@ -1086,18 +1087,24 @@ fn slider_row(parent: &mut ChildSpawnerCommands, fonts: &kit::KitFonts, v: Slide
 /// The pause screen's Options button: hover colour, and open on the press as its neighbours act.
 fn pause_button(
     mut buttons: Query<
-        (&Interaction, &mut BackgroundColor),
+        (&Interaction, Option<&mut BackgroundColor>),
         (With<PauseButton>, Changed<Interaction>),
     >,
     phase: Res<State<Phase>>,
     mut ui: ResMut<OptionsUi>,
 ) {
+    // The client-art skin ([`crate::wowkit`]) takes the fill away and tints the image itself.
     for (interaction, mut bg) in &mut buttons {
+        let mut paint = |c: Color| {
+            if let Some(bg) = bg.as_mut() {
+                bg.0 = c;
+            }
+        };
         match interaction {
-            Interaction::None => bg.0 = PAUSE_BUTTON,
-            Interaction::Hovered => bg.0 = PAUSE_BUTTON_HOT,
+            Interaction::None => paint(PAUSE_BUTTON),
+            Interaction::Hovered => paint(PAUSE_BUTTON_HOT),
             Interaction::Pressed => {
-                bg.0 = PAUSE_BUTTON_HOT;
+                paint(PAUSE_BUTTON_HOT);
                 if *phase.get() == Phase::Paused {
                     ui.open = true;
                 }

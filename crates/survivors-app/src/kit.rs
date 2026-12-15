@@ -88,8 +88,10 @@ pub(crate) struct KitSubCaption;
 pub(crate) fn plugin(app: &mut App) {
     app.add_systems(Startup, load_fonts)
         .init_resource::<crate::wowkit::WowArt>()
-        .add_systems(Update, (crate::wowkit::skin_frames, crate::wowkit::skin_buttons, kit_visuals).chain())
-        .add_systems(OnEnter(crate::Phase::LevelUp), crate::wowkit::level_up_sound);
+        .add_systems(Update, (crate::wowkit::skin_frames, crate::wowkit::skin_buttons, crate::wowkit::plain_button_tint, kit_visuals).chain())
+        .add_systems(OnEnter(crate::Phase::LevelUp), crate::wowkit::level_up_sound)
+        .add_systems(OnEnter(crate::Phase::Paused), crate::wowkit::menu_open_sound)
+        .add_systems(OnExit(crate::Phase::Paused), crate::wowkit::menu_close_sound);
 }
 
 fn load_fonts(mut commands: Commands, assets: Res<AssetServer>) {

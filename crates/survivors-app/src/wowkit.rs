@@ -192,6 +192,15 @@ pub(crate) fn level_up_sound(mut sound: MessageWriter<benilla_app::survivors_hos
     sound.write(benilla_app::survivors_host::sound::GlueSound("LEVELUPSOUND"));
 }
 
+/// The game menu's open and close sounds (`igMainMenuOpen`, `igMainMenuClose`).
+pub(crate) fn menu_open_sound(mut sound: MessageWriter<benilla_app::survivors_host::sound::GlueSound>) {
+    sound.write(benilla_app::survivors_host::sound::GlueSound("igMainMenuOpen"));
+}
+
+pub(crate) fn menu_close_sound(mut sound: MessageWriter<benilla_app::survivors_host::sound::GlueSound>) {
+    sound.write(benilla_app::survivors_host::sound::GlueSound("igMainMenuClose"));
+}
+
 /// Dress each new [`WowButton`] in the client's panel-button art.
 pub(crate) fn skin_buttons(
     mut commands: Commands,
@@ -212,7 +221,24 @@ pub(crate) fn skin_buttons(
                     ..default()
                 },
             ))
-            .remove::<(BackgroundGradient, BorderColor, BoxShadow)>();
+            .remove::<(BackgroundGradient, BackgroundColor, BorderColor, BoxShadow)>();
+    }
+}
+
+/// Hover and press for a skinned button that is not a kit button (the pause menu's): the same
+/// tint [`super::kit::kit_visuals`] gives the kit's.
+pub(crate) fn plain_button_tint(
+    mut buttons: Query<
+        (&Interaction, &mut ImageNode),
+        (With<WowButton>, Without<super::kit::KitButton>, Changed<Interaction>),
+    >,
+) {
+    for (interaction, mut img) in &mut buttons {
+        img.color = match interaction {
+            Interaction::None => Color::WHITE,
+            Interaction::Hovered => Color::linear_rgb(1.5, 1.35, 1.35),
+            Interaction::Pressed => Color::linear_rgb(0.8, 0.8, 0.8),
+        };
     }
 }
 

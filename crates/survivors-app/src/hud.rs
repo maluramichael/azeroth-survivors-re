@@ -928,6 +928,7 @@ pub(super) fn setup_hud(
             ] {
                 root.spawn((
                     button(action, BUTTON),
+                    super::wowkit::WowButton,
                     Node {
                         width: Val::Px(240.0),
                         justify_content: JustifyContent::Center,
@@ -1275,7 +1276,7 @@ pub(super) fn looks_for(
 #[allow(clippy::too_many_arguments)]
 pub(super) fn buttons(
     mut presses: Query<
-        (&Interaction, &UiAction, &BaseColor, &mut BackgroundColor),
+        (&Interaction, &UiAction, &BaseColor, Option<&mut BackgroundColor>),
         Changed<Interaction>,
     >,
     mut next: ResMut<NextState<Phase>>,
@@ -1284,11 +1285,17 @@ pub(super) fn buttons(
     mut run: ResMut<Run>,
 ) {
     for (interaction, action, base, mut bg) in &mut presses {
+        // A skinned button ([`super::wowkit`]) has no fill left to paint.
+        let mut paint = |c: Color| {
+            if let Some(bg) = bg.as_mut() {
+                bg.0 = c;
+            }
+        };
         match interaction {
-            Interaction::Hovered => bg.0 = BUTTON_HOT,
-            Interaction::None => bg.0 = base.0,
+            Interaction::Hovered => paint(BUTTON_HOT),
+            Interaction::None => paint(base.0),
             Interaction::Pressed => {
-                bg.0 = BUTTON_HOT;
+                paint(BUTTON_HOT);
                 match (*action, *phase.get()) {
                     (UiAction::Resume, Phase::Paused) => next.set(Phase::Playing),
                     // Abandon run: the results first, so the run pays out as if it had ended.
