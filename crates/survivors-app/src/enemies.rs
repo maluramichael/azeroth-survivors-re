@@ -1536,4 +1536,57 @@ mod tests {
             }
         }
     }
+
+    /// A world with a hero at the origin and one experience gem `gem_at` yards from it, one second
+    /// of `collect_gems` run on it; what the gem and the run look like afterwards.
+    fn gem_second(gem_at: f32, boss_fell: bool) -> (Option<(bool, f32)>, f32) {
+        use bevy::ecs::system::RunSystemOnce;
+        let mut world = World::new();
+        let mut time = Time::<()>::default();
+        time.advance_by(std::time::Duration::from_millis(100));
+        world.insert_resource(time);
+        world.insert_resource(Run::default());
+        world.insert_resource(Rng(0x9e37_79b9_7f4a_7c15 | 1));
+        world.insert_resource(State::new(Phase::Playing));
+        world.init_resource::<NextState<Phase>>();
+        world.init_resource::<Messages<ChatLine>>();
+        world.init_resource::<super::super::GuestMail>();
+        world.spawn((Hero { vy: 0.0, air: 0.0 }, Transform::default()));
+        if boss_fell {
+            let boss = shown_enemy(&data::roster(0).enemies[0], 0.0, 100.0, true, false, true);
+            world.spawn((boss, Dying(1.0), Transform::from_xyz(60.0, 0.0, 60.0)));
+        }
+        let gem = world
+            .spawn((
+                Gem { kind: GemKind::Xp(5), pulled: false, speed: GEM_START_SPEED },
+                Transform::from_xyz(gem_at, 1.0, 0.0),
+            ))
+            .id();
+        for _ in 0..10 {
+            world.run_system_once(collect_gems).unwrap();
+        }
+        let left = world.get::<Gem>(gem).map(|g| (g.pulled, world.get::<Transform>(gem).unwrap().translation.x));
+        (left, world.resource::<Run>().xp)
+    }
+
+    #[test]
+    fn a_gem_in_reach_flies_to_the_hero_and_pays_its_experience() {
+        let (left, xp) = gem_second(3.0, false);
+        assert!(left.is_none(), "collected within a second");
+        assert!(xp > 0.0);
+    }
+
+    #[test]
+    fn a_fallen_boss_pulls_every_gem_on_the_field() {
+        let (left, xp) = gem_second(30.0, true);
+        assert!(left.is_none(), "even a gem far out is swept up");
+        assert!(xp > 0.0);
+    }
+
+    #[test]
+    fn a_gem_out_of_reach_hangs_still() {
+        let (left, xp) = gem_second(30.0, false);
+        assert_eq!(left, Some((false, 30.0)));
+        assert_eq!(xp, 0.0);
+    }
 }
