@@ -607,6 +607,74 @@ pub(super) fn hurt_trauma(taken: f32, max_hp: f32) -> f32 {
     (taken / max_hp.max(1.0) * HURT_TRAUMA_PER_HP).clamp(HURT_TRAUMA_MIN, HURT_TRAUMA_MAX)
 }
 
+/// Buffers of the separation pass, kept between frames.
+#[derive(Default)]
+pub(super) struct SeparationScratch {
+    bodies: Vec<(Entity, Vec3, f32)>,
+    cells: HashMap<(i32, i32), Vec<usize>>,
+    push: HashMap<Entity, Vec3>,
+}
+
+/// Width of a separation grid cell.
+const SEPARATION_CELL: f32 = 3.0;
+
+fn separation_key(p: Vec3) -> (i32, i32) {
+    (
+        (p.x / SEPARATION_CELL).floor() as i32,
+        (p.z / SEPARATION_CELL).floor() as i32,
+    )
+}
+
+/// How far each body is pushed off the overlapping ones, from `scratch.bodies`. The lists in
+/// `cells` are cleared, not dropped (a stale key holds an empty list and is only read by key), and
+/// `push` is cleared, so the steady state allocates nothing.
+fn separation_push(scratch: &mut SeparationScratch) -> &HashMap<Entity, Vec3> {
+    let SeparationScratch {
+        bodies,
+        cells,
+        push,
+    } = scratch;
+    for cell in cells.values_mut() {
+        cell.clear();
+    }
+    for (i, b) in bodies.iter().enumerate() {
+        cells.entry(separation_key(b.1)).or_default().push(i);
+    }
+    push.clear();
+    for (i, &(ent, pos, r)) in bodies.iter().enumerate() {
+        let (cx, cz) = separation_key(pos);
+        let mut acc = Vec3::ZERO;
+        for dx in -1..=1 {
+            for dz in -1..=1 {
+                let Some(cell) = cells.get(&(cx + dx, cz + dz)) else {
+                    continue;
+                };
+                for &j in cell {
+                    if j == i {
+                        continue;
+                    }
+                    let (_, other, or) = bodies[j];
+                    let d = flat(pos - other);
+                    let min = r + or;
+                    // Squared first: most pairs do not touch, and only those pay the root.
+                    let sq = d.length_squared();
+                    if sq >= min * min && sq > 1e-8 {
+                        continue;
+                    }
+                    let len = sq.sqrt();
+                    if len <= 1e-4 {
+                        acc += Vec3::new((i as f32).sin(), 0.0, (i as f32).cos()) * 0.1;
+                    } else if len < min {
+                        acc += d / len * (min - len);
+                    }
+                }
+            }
+        }
+        push.insert(ent, acc);
+    }
+    push
+}
+
 /// The chase: at the hero, straight in the open and round trees and buildings by the nav grid's
 /// flow field, never into a blocked cell, pushed apart from each other, stopped by crowd control,
 /// and swinging when in reach.
@@ -625,6 +693,7 @@ pub(super) fn move_enemies(
     >,
     mut fx: Fx,
     mut hits: MessageWriter<Hit>,
+    mut scratch: Local<SeparationScratch>,
 ) {
     let dt = time.delta_secs();
     if dt <= 0.0 {
@@ -652,45 +721,16 @@ pub(super) fn move_enemies(
     }));
     let hero_down = prey.iter().all(|p| p.down);
 
-    // Separation over a coarse grid: only neighbours in the same or adjacent cells push.
-    const CELL: f32 = 3.0;
-    let bodies: Vec<(Entity, Vec3, f32)> = enemies
-        .iter()
-        .filter(|(_, _, e, _, _)| !e.dead)
-        .map(|(ent, tf, e, _, _)| (ent, tf.translation, e.radius))
-        .collect();
-    let key = |p: Vec3| ((p.x / CELL).floor() as i32, (p.z / CELL).floor() as i32);
-    let mut grid: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
-    for (i, b) in bodies.iter().enumerate() {
-        grid.entry(key(b.1)).or_default().push(i);
-    }
-    let mut push: HashMap<Entity, Vec3> = HashMap::with_capacity(bodies.len());
-    for (i, &(ent, pos, r)) in bodies.iter().enumerate() {
-        let (cx, cz) = key(pos);
-        let mut acc = Vec3::ZERO;
-        for dx in -1..=1 {
-            for dz in -1..=1 {
-                let Some(cell) = grid.get(&(cx + dx, cz + dz)) else {
-                    continue;
-                };
-                for &j in cell {
-                    if j == i {
-                        continue;
-                    }
-                    let (_, other, or) = bodies[j];
-                    let d = flat(pos - other);
-                    let len = d.length();
-                    let min = r + or;
-                    if len < min && len > 1e-4 {
-                        acc += d / len * (min - len);
-                    } else if len <= 1e-4 {
-                        acc += Vec3::new((i as f32).sin(), 0.0, (i as f32).cos()) * 0.1;
-                    }
-                }
-            }
-        }
-        push.insert(ent, acc);
-    }
+    // Separation over a coarse grid: only neighbours in the same or adjacent cells push. The
+    // buffers live across frames, so a settled fight allocates nothing here.
+    scratch.bodies.clear();
+    scratch.bodies.extend(
+        enemies
+            .iter()
+            .filter(|(_, _, e, _, _)| !e.dead)
+            .map(|(ent, tf, e, _, _)| (ent, tf.translation, e.radius)),
+    );
+    let push = separation_push(&mut scratch);
 
     for (ent, mut tf, mut e, mut mv, steered) in &mut enemies {
         let e = &mut *e;
@@ -1193,6 +1233,80 @@ pub(super) fn still_gems(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A fixed pseudo-random field: x, z in a 40 m square, radius 0.4 to 1.0.
+    fn crowd(n: usize) -> Vec<(Entity, Vec3, f32)> {
+        let mut x = 0x2545_f491_4f6c_dd1du64;
+        let mut next = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 11) as f32 / (1u64 << 53) as f32
+        };
+        (0..n)
+            .map(|i| {
+                let pos = Vec3::new(next() * 40.0, 0.0, next() * 40.0);
+                (
+                    Entity::from_raw_u32(i as u32 + 1).unwrap(),
+                    pos,
+                    0.4 + next() * 0.6,
+                )
+            })
+            .collect()
+    }
+
+    /// The pass as it was before the buffers were kept: a fresh grid, a square root per pair.
+    fn separation_fresh(bodies: &[(Entity, Vec3, f32)]) -> HashMap<Entity, Vec3> {
+        let mut grid: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
+        for (i, b) in bodies.iter().enumerate() {
+            grid.entry(separation_key(b.1)).or_default().push(i);
+        }
+        let mut push = HashMap::new();
+        for (i, &(ent, pos, r)) in bodies.iter().enumerate() {
+            let (cx, cz) = separation_key(pos);
+            let mut acc = Vec3::ZERO;
+            for dx in -1..=1 {
+                for dz in -1..=1 {
+                    let Some(cell) = grid.get(&(cx + dx, cz + dz)) else {
+                        continue;
+                    };
+                    for &j in cell {
+                        if j == i {
+                            continue;
+                        }
+                        let (_, other, or) = bodies[j];
+                        let d = flat(pos - other);
+                        let len = d.length();
+                        let min = r + or;
+                        if len < min && len > 1e-4 {
+                            acc += d / len * (min - len);
+                        } else if len <= 1e-4 {
+                            acc += Vec3::new((i as f32).sin(), 0.0, (i as f32).cos()) * 0.1;
+                        }
+                    }
+                }
+            }
+            push.insert(ent, acc);
+        }
+        push
+    }
+
+    #[test]
+    fn kept_buffers_push_exactly_as_a_fresh_build_does() {
+        let mut scratch = SeparationScratch::default();
+        // Frames of changing size, so the lists of cells that emptied are reused too; a pair
+        // standing on one spot takes the nudge branch.
+        for n in [300, 500, 120, 500] {
+            let mut bodies = crowd(n);
+            bodies[1].1 = bodies[0].1;
+            scratch.bodies = bodies.clone();
+            assert_eq!(
+                *separation_push(&mut scratch),
+                separation_fresh(&bodies),
+                "{n} bodies"
+            );
+        }
+    }
 
     #[test]
     fn every_creature_of_a_battleground_is_found_again_by_its_ref() {

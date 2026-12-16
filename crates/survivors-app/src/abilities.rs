@@ -220,7 +220,11 @@ fn toughest(foes: &[Foe], range: f32, n: usize) -> Vec<Foe> {
 
 fn around(foes: &[Foe], center: Vec3, r: f32) -> Vec<Foe> {
     foes.iter()
-        .filter(|f| flat(f.pos - center).length() <= r + f.radius * 0.5)
+        .filter(|f| {
+            // Squared, so no square root per enemy.
+            let bound = r + f.radius * 0.5;
+            flat(f.pos - center).length_squared() <= bound * bound
+        })
         .copied()
         .collect()
 }
@@ -228,12 +232,13 @@ fn around(foes: &[Foe], center: Vec3, r: f32) -> Vec<Foe> {
 /// The point among the nearest enemies in range with the most others within `r` of it.
 fn densest(foes: &[Foe], range: f32, r: f32) -> Option<Vec3> {
     let near: Vec<&Foe> = foes.iter().filter(|f| f.dist <= range).take(40).collect();
+    let r_sq = r * r;
     near.iter()
         .map(|f| {
             (
                 f.pos,
                 near.iter()
-                    .filter(|o| flat(o.pos - f.pos).length() <= r)
+                    .filter(|o| flat(o.pos - f.pos).length_squared() <= r_sq)
                     .count(),
             )
         })
@@ -1080,6 +1085,59 @@ pub(super) fn apply_hits(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `around` and `densest` as they were, with a square root per enemy.
+    #[test]
+    fn squared_distances_pick_what_the_lengths_did() {
+        let mut x = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 11) as f32 / (1u64 << 53) as f32
+        };
+        let mut world = World::new();
+        let mut foes: Vec<Foe> = (0..600)
+            .map(|_| {
+                let pos = Vec3::new(next() * 80.0 - 40.0, 0.0, next() * 80.0 - 40.0);
+                Foe {
+                    dist: flat(pos).length(),
+                    radius: 0.4 + next() * 0.6,
+                    pos,
+                    ..foe(0.0, 1.0, 1.0, false)
+                }
+            })
+            .map(|f| Foe {
+                e: world.spawn_empty().id(),
+                ..f
+            })
+            .collect();
+        foes.sort_by(|a, b| a.dist.total_cmp(&b.dist));
+        for _ in 0..20 {
+            let center = Vec3::new(next() * 40.0 - 20.0, 0.0, next() * 40.0 - 20.0);
+            let (r, range) = (2.0 + next() * 10.0, 10.0 + next() * 30.0);
+            let by_length: Vec<Entity> = foes
+                .iter()
+                .filter(|f| flat(f.pos - center).length() <= r + f.radius * 0.5)
+                .map(|f| f.e)
+                .collect();
+            assert_eq!(entities(&around(&foes, center, r)), by_length);
+            let near: Vec<&Foe> = foes.iter().filter(|f| f.dist <= range).take(40).collect();
+            let by_length = near
+                .iter()
+                .map(|f| {
+                    (
+                        f.pos,
+                        near.iter()
+                            .filter(|o| flat(o.pos - f.pos).length() <= r)
+                            .count(),
+                    )
+                })
+                .max_by_key(|&(_, n)| n)
+                .map(|(p, _)| p);
+            assert_eq!(densest(&foes, range, r), by_length);
+        }
+    }
 
     fn foe(dist: f32, hp: f32, max_hp: f32, boss: bool) -> Foe {
         Foe {
