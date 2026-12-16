@@ -4,8 +4,9 @@
 //! keys the game already listens to ([`keys_for`]) and pressed on [`ButtonInput<KeyCode>`]; a key
 //! the pad let go of is released again. So running, the camera, level-up cards, the pause and the
 //! rest work with a pad without a line of their own, and a keyboard keeps working beside it.
-//! The stick is read as eight directions, not as a speed. Menu picks (race, class, zone) are still
-//! made with the mouse.
+//! The left stick is the exception: it runs the hero by its own lean, so a gentle push walks
+//! slowly ([`PadMove`], read by [`super::hero::drive_hero`]). On the pick screen the D-pad steps
+//! through the classes (left, right) and the zones (up, down).
 //!
 //! A device's sticks count only after it has pressed a button once: a racing wheel or a pedal set
 //! that the system lists as a pad rests with an axis at an end and would run the hero forever.
@@ -19,29 +20,33 @@ use bevy::prelude::*;
 /// How far a stick must lean before it counts as a key.
 const DEAD: f32 = 0.35;
 
+/// The left stick's lean, x right and y forward, 0 inside the dead zone and then growing to 1 at
+/// the rim. Zero too until the device has pressed a button once (see [`drive_keys`]).
+#[derive(Resource, Default)]
+pub(super) struct PadMove(pub Vec2);
+
 pub(super) fn plugin(app: &mut App) {
     // The engine's boot leaves the pad backend out (the 1.12 client has no pad); this game wants it.
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins(bevy::gilrs::GilrsPlugin);
-    app.add_systems(PreUpdate, drive_keys.after(InputSystems));
+    app.init_resource::<PadMove>()
+        .add_systems(PreUpdate, drive_keys.after(InputSystems))
+        .add_systems(Update, menu_dpad.run_if(in_state(super::Phase::Menu)));
 }
 
-/// The keys a pad stands for right now; its sticks only when `armed`.
+/// The left stick's lean past the dead zone, scaled so the rim is 1; `armed` as for [`keys_for`].
+fn stick_move(pad: &Gamepad, armed: bool) -> Vec2 {
+    let v = if armed { pad.left_stick() } else { Vec2::ZERO };
+    let len = v.length();
+    if len <= DEAD {
+        return Vec2::ZERO;
+    }
+    v / len * ((len - DEAD) / (1.0 - DEAD)).min(1.0)
+}
+
+/// The keys a pad stands for right now; its right stick only when `armed`.
 fn keys_for(pad: &Gamepad, armed: bool) -> Vec<KeyCode> {
     let mut keys = Vec::new();
-    let left = if armed { pad.left_stick() } else { Vec2::ZERO };
-    if left.y > DEAD {
-        keys.push(KeyCode::KeyW);
-    }
-    if left.y < -DEAD {
-        keys.push(KeyCode::KeyS);
-    }
-    if left.x < -DEAD {
-        keys.push(KeyCode::KeyA);
-    }
-    if left.x > DEAD {
-        keys.push(KeyCode::KeyD);
-    }
     // The right stick turns the camera, as the arrows do.
     let right = if armed { pad.right_stick() } else { Vec2::ZERO };
     if right.x < -DEAD {
@@ -83,14 +88,23 @@ fn drive_keys(
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut held: Local<HashSet<KeyCode>>,
     mut armed: Local<HashSet<Entity>>,
+    mut lean: ResMut<PadMove>,
 ) {
     armed.retain(|e| pads.contains(*e));
     let mut now = HashSet::new();
+    let mut best = Vec2::ZERO;
     for (e, pad) in &pads {
         if pad.get_pressed().next().is_some() {
             armed.insert(e);
         }
         now.extend(keys_for(pad, armed.contains(&e)));
+        let m = stick_move(pad, armed.contains(&e));
+        if m.length() > best.length() {
+            best = m;
+        }
+    }
+    if lean.0 != best {
+        lean.0 = best;
     }
     for key in held.difference(&now) {
         keys.release(*key);
@@ -99,6 +113,35 @@ fn drive_keys(
         keys.press(*key);
     }
     *held = now;
+}
+
+/// On the pick screen: D-pad left and right step the class, up and down the zone.
+fn menu_dpad(
+    pads: Query<&Gamepad>,
+    creatures: Option<Res<benilla_app::survivors_host::entities::Creatures>>,
+    mut selection: ResMut<super::Selection>,
+) {
+    let (class, zone) = pads.iter().fold((0, 0), |(c, z), p| {
+        let (dc, dz) = dpad_step(p);
+        (c + dc, z + dz)
+    });
+    if class != 0 {
+        if let Some(creatures) = creatures.as_deref() {
+            super::menu::step_class(&mut selection, creatures, class.signum());
+        }
+    }
+    if zone != 0 {
+        super::menu::step_map(&mut selection, zone.signum());
+    }
+}
+
+/// What a pad's D-pad did this frame: (classes, zones) to step, each -1, 0 or 1.
+fn dpad_step(pad: &Gamepad) -> (isize, isize) {
+    let hit = |b| isize::from(pad.just_pressed(b));
+    (
+        hit(GamepadButton::DPadRight) - hit(GamepadButton::DPadLeft),
+        hit(GamepadButton::DPadDown) - hit(GamepadButton::DPadUp),
+    )
 }
 
 #[cfg(test)]
@@ -128,17 +171,33 @@ mod tests {
         lean(&mut p, GamepadAxis::LeftStickY, -1.0);
         lean(&mut p, GamepadAxis::RightStickX, 1.0);
         assert!(keys_for(&p, false).is_empty());
-        assert_eq!(keys_for(&p, true).len(), 2);
+        assert_eq!(keys_for(&p, true), vec![KeyCode::ArrowRight]);
     }
 
     #[test]
-    fn the_left_stick_runs_and_strafes() {
+    fn the_left_stick_runs_by_how_far_it_leans() {
         let mut p = pad();
+        lean(&mut p, GamepadAxis::LeftStickY, 0.2);
+        assert_eq!(stick_move(&p, true), Vec2::ZERO, "inside the dead zone");
+        lean(&mut p, GamepadAxis::LeftStickY, 0.675);
+        let half = stick_move(&p, true);
+        assert!(half.x == 0.0 && (half.y - 0.5).abs() < 1e-3, "{half}");
         lean(&mut p, GamepadAxis::LeftStickY, 1.0);
         lean(&mut p, GamepadAxis::LeftStickX, -0.9);
-        let keys = keys_for(&p, true);
-        assert!(keys.contains(&KeyCode::KeyW) && keys.contains(&KeyCode::KeyA));
-        assert!(!keys.contains(&KeyCode::KeyS) && !keys.contains(&KeyCode::KeyD));
+        let full = stick_move(&p, true);
+        assert!(full.x < 0.0 && full.y > 0.0 && (full.length() - 1.0).abs() < 1e-3);
+        assert_eq!(stick_move(&p, false), Vec2::ZERO, "a device that never pressed a button");
+        // The left stick makes no key press of its own.
+        assert!(keys_for(&p, true).is_empty());
+    }
+
+    #[test]
+    fn the_d_pad_steps_classes_sideways_and_zones_up_and_down() {
+        let mut p = pad();
+        assert_eq!(dpad_step(&p), (0, 0));
+        p.digital_mut().press(GamepadButton::DPadLeft);
+        p.digital_mut().press(GamepadButton::DPadDown);
+        assert_eq!(dpad_step(&p), (-1, 1));
     }
 
     #[test]
@@ -168,6 +227,7 @@ mod tests {
     fn a_key_is_pressed_while_the_pad_holds_it_and_released_after() {
         let mut app = App::new();
         app.init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<PadMove>()
             .add_systems(Update, drive_keys);
         let id = app.world_mut().spawn(pad()).id();
         // The keyboard holds Q on its own: the pad must leave it alone.

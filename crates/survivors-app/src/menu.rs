@@ -132,6 +132,49 @@ fn set(sel: &mut Selection, all: &[Vec<(u32, u8, u8)>], class: usize, look: usiz
     sel.version += 1;
 }
 
+/// Pick class `c` from `all` as its button does: it keeps the race and gender where it can. False
+/// when the class has no look at all.
+fn pick_class(selection: &mut Selection, all: &[Vec<(u32, u8, u8)>], c: usize) -> bool {
+    let cur = selection
+        .look
+        .and_then(|i| selection.looks.get(i))
+        .map(|&(_, r, s)| (r, s));
+    let (race, sex) = (cur.map(|c| c.0), cur.map_or(0, |c| c.1));
+    let looks = &all[c];
+    let l = find(looks, race, Some(sex))
+        .or_else(|| find(looks, race, None))
+        .or_else(|| find(looks, None, Some(sex)))
+        .or_else(|| find(looks, None, None));
+    if let Some(l) = l {
+        set(selection, all, c, l);
+    }
+    l.is_some()
+}
+
+/// The next class (`dir` 1) or the one before (-1), wrapping, skipping any without a look.
+fn step_class_in(selection: &mut Selection, all: &[Vec<(u32, u8, u8)>], dir: isize) -> bool {
+    let n = all.len() as isize;
+    let cur = selection.class.map_or(-1, |c| c as isize);
+    (1..=n).any(|k| pick_class(selection, all, (cur + dir * k).rem_euclid(n) as usize))
+}
+
+/// The pad's D-pad on the pick screen: step the class.
+pub(super) fn step_class(
+    selection: &mut Selection,
+    creatures: &benilla_app::survivors_host::entities::Creatures,
+    dir: isize,
+) {
+    if step_class_in(selection, &all_looks(creatures), dir) {
+        save_pick(selection);
+    }
+}
+
+/// The pad's D-pad on the pick screen: step the zone, wrapping.
+pub(super) fn step_map(selection: &mut Selection, dir: isize) {
+    let n = data::MAPS.len() as isize;
+    pick_map(selection, (selection.map as isize + dir).rem_euclid(n) as usize);
+}
+
 /// A tab in the top bar: opens one of the windows that are built into the screen.
 #[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
 enum MenuTab {
@@ -809,16 +852,8 @@ pub(super) fn menu_clicks(
                 set(&mut selection, &all, c, l);
             }
         }
-        // The class keeps the race and gender where it can.
         MenuAction::Class(c) => {
-            let looks = &all[c];
-            let l = find(looks, race, Some(sex))
-                .or_else(|| find(looks, race, None))
-                .or_else(|| find(looks, None, Some(sex)))
-                .or_else(|| find(looks, None, None));
-            if let Some(l) = l {
-                set(&mut selection, &all, c, l);
-            }
+            pick_class(&mut selection, &all, c);
         }
         // The race keeps the class where it can, else takes the first class it has.
         MenuAction::Race(r) => {
@@ -1307,6 +1342,47 @@ fn refresh_enter(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn looks() -> Vec<Vec<(u32, u8, u8)>> {
+        // Class 1 has no look at all.
+        vec![
+            vec![(10, 1, 0), (11, 2, 0)],
+            vec![],
+            vec![(20, 1, 0), (21, 2, 0)],
+        ]
+    }
+
+    #[test]
+    fn the_pad_steps_through_the_classes_around_and_past_a_gap() {
+        let all = looks();
+        let mut sel = Selection::default();
+        assert!(step_class_in(&mut sel, &all, 1));
+        assert_eq!(sel.class, Some(0), "from no class to the first");
+        assert!(step_class_in(&mut sel, &all, 1));
+        assert_eq!(sel.class, Some(2), "the class without a look is skipped");
+        assert!(step_class_in(&mut sel, &all, 1));
+        assert_eq!(sel.class, Some(0), "and it wraps");
+        assert!(step_class_in(&mut sel, &all, -1));
+        assert_eq!(sel.class, Some(2));
+    }
+
+    #[test]
+    fn stepping_a_class_keeps_the_race() {
+        let all = looks();
+        let mut sel = Selection::default();
+        set(&mut sel, &all, 0, 1);
+        assert!(step_class_in(&mut sel, &all, 1));
+        assert_eq!((sel.class, sel.look), (Some(2), Some(1)));
+    }
+
+    #[test]
+    fn the_pad_steps_the_zone_and_wraps() {
+        let mut sel = Selection::default();
+        step_map(&mut sel, -1);
+        assert_eq!(sel.map, data::MAPS.len() - 1);
+        step_map(&mut sel, 1);
+        assert_eq!(sel.map, 0);
+    }
 
     #[test]
     fn a_route_reads_its_zones_and_ends() {

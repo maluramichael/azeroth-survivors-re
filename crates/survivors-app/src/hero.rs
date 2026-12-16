@@ -381,6 +381,7 @@ pub(super) fn drive_hero(
     selection: Res<Selection>,
     bounds: Res<super::route::Bounds>,
     rig: Res<CamRig>,
+    pad: Res<super::pad::PadMove>,
     world: WorldPoint,
     collision: benilla_world::collision::WorldCollision,
     mut body: Local<Option<avian3d::prelude::Collider>>,
@@ -395,6 +396,8 @@ pub(super) fn drive_hero(
             // Under the player's keys the hero faces the camera's forward and strafes or
             // backpedals against it; driven, he faces where he runs.
             let mut face = None;
+            // A stick's lean is a share of full speed; the keys always run flat out.
+            let mut lean = 1.0;
             if let Some(auto) = auto
                 .as_deref()
                 .filter(|_| *phase.get() == Phase::Playing && run.dead_t.is_none())
@@ -415,6 +418,10 @@ pub(super) fn drive_hero(
                 if keys.pressed(KeyCode::KeyD) {
                     dir.x += 1.0;
                 }
+                if dir == Vec3::ZERO && pad.0 != Vec2::ZERO {
+                    dir = Vec3::new(pad.0.x, 0.0, -pad.0.y);
+                    lean = pad.0.length().min(1.0);
+                }
                 // Camera-relative.
                 let (sy, cy) = rig.yaw.sin_cos();
                 dir = Vec3::new(dir.x * cy + dir.z * sy, 0.0, dir.z * cy - dir.x * sy);
@@ -423,8 +430,10 @@ pub(super) fn drive_hero(
             let mut pos = tf.translation;
             if dir != Vec3::ZERO && dt > 0.0 {
                 let dir = dir.normalize();
-                let speed =
-                    run.stats().speed * run.haste_mult() * super::route::travel_speed(&selection);
+                let speed = run.stats().speed
+                    * run.haste_mult()
+                    * super::route::travel_speed(&selection)
+                    * lean;
                 let body = body.get_or_insert_with(|| {
                     avian3d::prelude::Collider::capsule(
                         BODY_RADIUS,

@@ -32,7 +32,7 @@ The `features` branch is upstream plus everything below. Newest first.
 
 | Feature | What it does | Screenshot |
 | --- | --- | --- |
-| Gamepad | Sticks run and turn the camera, buttons start a run, jump, cast the movement spell, pause and pick level-up cards (D-pad), the world buffs on the shoulder buttons. The pad is read as the keyboard's keys, so everything that takes a key takes the pad. Menu picks still take the mouse. | |
+| Gamepad | The left stick runs by how far it leans, the right one turns the camera, buttons start a run, jump, cast the movement spell, pause and pick level-up cards (D-pad), the world buffs on the shoulder buttons. The rest of the pad is read as the keyboard's keys, so everything that takes a key takes the pad. On the pick screen the D-pad steps class and zone. | |
 | Progress chart | `tools/progress.py` counts the features in `progress/features.txt` that have passing tests and draws the curve above; `--run` runs the tests and records the result, `--check` verifies the checked-in numbers. | |
 | Cheaper crowds | The horde's separation pass keeps its buffers between frames and skips the square root for enemies that do not touch; ability targeting compares squared distances. Same results as before, pinned by tests against the old code. | |
 | Loading-screen shots | The `--script` step `cover <name>` saves a picture of the loading screen once it has been up a moment, so its zone art can be checked without anyone at the keyboard. | |
