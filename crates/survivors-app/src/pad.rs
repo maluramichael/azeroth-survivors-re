@@ -6,6 +6,9 @@
 //! rest work with a pad without a line of their own, and a keyboard keeps working beside it.
 //! The stick is read as eight directions, not as a speed. Menu picks (race, class, zone) are still
 //! made with the mouse.
+//!
+//! A device's sticks count only after it has pressed a button once: a racing wheel or a pedal set
+//! that the system lists as a pad rests with an axis at an end and would run the hero forever.
 
 use std::collections::HashSet;
 
@@ -23,10 +26,10 @@ pub(super) fn plugin(app: &mut App) {
     app.add_systems(PreUpdate, drive_keys.after(InputSystems));
 }
 
-/// The keys a pad stands for right now.
-fn keys_for(pad: &Gamepad) -> Vec<KeyCode> {
+/// The keys a pad stands for right now; its sticks only when `armed`.
+fn keys_for(pad: &Gamepad, armed: bool) -> Vec<KeyCode> {
     let mut keys = Vec::new();
-    let left = pad.left_stick();
+    let left = if armed { pad.left_stick() } else { Vec2::ZERO };
     if left.y > DEAD {
         keys.push(KeyCode::KeyW);
     }
@@ -40,7 +43,7 @@ fn keys_for(pad: &Gamepad) -> Vec<KeyCode> {
         keys.push(KeyCode::KeyD);
     }
     // The right stick turns the camera, as the arrows do.
-    let right = pad.right_stick();
+    let right = if armed { pad.right_stick() } else { Vec2::ZERO };
     if right.x < -DEAD {
         keys.push(KeyCode::ArrowLeft);
     }
@@ -76,11 +79,19 @@ fn keys_for(pad: &Gamepad) -> Vec<KeyCode> {
 
 /// Press what the pads hold and release what they let go of since last frame.
 fn drive_keys(
-    pads: Query<&Gamepad>,
+    pads: Query<(Entity, &Gamepad)>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut held: Local<HashSet<KeyCode>>,
+    mut armed: Local<HashSet<Entity>>,
 ) {
-    let now: HashSet<KeyCode> = pads.iter().flat_map(keys_for).collect();
+    armed.retain(|e| pads.contains(*e));
+    let mut now = HashSet::new();
+    for (e, pad) in &pads {
+        if pad.get_pressed().next().is_some() {
+            armed.insert(e);
+        }
+        now.extend(keys_for(pad, armed.contains(&e)));
+    }
     for key in held.difference(&now) {
         keys.release(*key);
     }
@@ -108,7 +119,16 @@ mod tests {
         let mut p = pad();
         lean(&mut p, GamepadAxis::LeftStickX, 0.2);
         lean(&mut p, GamepadAxis::LeftStickY, -0.3);
-        assert!(keys_for(&p).is_empty());
+        assert!(keys_for(&p, true).is_empty());
+    }
+
+    #[test]
+    fn a_stick_does_nothing_until_the_device_has_pressed_a_button() {
+        let mut p = pad();
+        lean(&mut p, GamepadAxis::LeftStickY, -1.0);
+        lean(&mut p, GamepadAxis::RightStickX, 1.0);
+        assert!(keys_for(&p, false).is_empty());
+        assert_eq!(keys_for(&p, true).len(), 2);
     }
 
     #[test]
@@ -116,7 +136,7 @@ mod tests {
         let mut p = pad();
         lean(&mut p, GamepadAxis::LeftStickY, 1.0);
         lean(&mut p, GamepadAxis::LeftStickX, -0.9);
-        let keys = keys_for(&p);
+        let keys = keys_for(&p, true);
         assert!(keys.contains(&KeyCode::KeyW) && keys.contains(&KeyCode::KeyA));
         assert!(!keys.contains(&KeyCode::KeyS) && !keys.contains(&KeyCode::KeyD));
     }
@@ -125,7 +145,7 @@ mod tests {
     fn the_right_stick_turns_the_camera() {
         let mut p = pad();
         lean(&mut p, GamepadAxis::RightStickX, 1.0);
-        assert_eq!(keys_for(&p), vec![KeyCode::ArrowRight]);
+        assert_eq!(keys_for(&p, true), vec![KeyCode::ArrowRight]);
     }
 
     #[test]
@@ -133,7 +153,7 @@ mod tests {
         let mut p = pad();
         p.digital_mut().press(GamepadButton::DPadLeft);
         p.digital_mut().press(GamepadButton::Start);
-        let keys = keys_for(&p);
+        let keys = keys_for(&p, true);
         assert!(keys.contains(&KeyCode::Digit1) && keys.contains(&KeyCode::Escape));
         assert_eq!(keys.len(), 2);
     }

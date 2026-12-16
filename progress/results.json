@@ -297,6 +297,7 @@
   "options::tests::the_menu_key_pauses_a_run_and_closing_goes_back_into_it",
   "pad::tests::a_key_is_pressed_while_the_pad_holds_it_and_released_after",
   "pad::tests::a_resting_pad_presses_nothing",
+  "pad::tests::a_stick_does_nothing_until_the_device_has_pressed_a_button",
   "pad::tests::the_buttons_stand_for_their_keys",
   "pad::tests::the_left_stick_runs_and_strafes",
   "pad::tests::the_right_stick_turns_the_camera",
