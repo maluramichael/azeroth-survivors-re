@@ -1068,9 +1068,11 @@ mod tests {
 
     #[test]
     fn t_goes_to_the_shoulder_view_and_back_to_the_view_it_left() {
-        let mut rig = CamRig::default();
-        rig.dist = 42.0;
-        rig.pitch = 0.9;
+        let mut rig = CamRig {
+            dist: 42.0,
+            pitch: 0.9,
+            ..CamRig::default()
+        };
         rig.toggle_shoulder();
         assert_eq!((rig.dist, rig.pitch), (SHOULDER_DIST, SHOULDER_PITCH));
         // Zooming in the shoulder view does not lose the way back.

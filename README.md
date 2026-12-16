@@ -24,6 +24,8 @@ The `features` branch is upstream plus everything below. Newest first.
 
 | Feature | What it does | Screenshot |
 | --- | --- | --- |
+| Cheaper crowds | The horde's separation pass keeps its buffers between frames and skips the square root for enemies that do not touch; ability targeting compares squared distances. Same results as before, pinned by tests against the old code. | |
+| Loading-screen shots | The `--script` step `cover <name>` saves a picture of the loading screen once it has been up a moment, so its zone art can be checked without anyone at the keyboard. | |
 | Shoulder view | T switches between the top-down view and a low view over the hero's shoulder with the horizon in sight; T again returns to exactly the view you left. The wheel and the drag still work in both. | <img src="docs/screenshots/fork-shoulder-view.jpg" width="480"> |
 | Client-art UI | The level-up picker, the clock box and the buttons are drawn with the real client frames, read from the game archives at run time: dialog border and tiled backdrop, rarity headers, tooltip frame, red panel buttons. The HUD gets the main bar with its lion end caps; the spells sit on its slots and Blink (F) is the seventh. The level-up plays its sound. The exe icon carries the red re badge. | <img src="docs/screenshots/fork-wow-ui.jpg" width="480"> |
 | Menu key | F10 opens the options from anywhere. In a run it pauses, and closing goes straight back. The key is set on the Controls tab or with `--menu-key`; a Saves tab shows the profile, and debug mode adds a Developer tab. | <img src="docs/screenshots/fork-internal-menu.jpg" width="480" alt="The options window over a paused run, Controls tab with the menu key set to F10"> |
