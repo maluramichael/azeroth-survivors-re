@@ -218,6 +218,13 @@ fn set_text(t: &mut Mut<Text>, s: String) {
     }
 }
 
+/// The run's spells, most damage first; a tie goes by the spell's key.
+fn ranked(done: &DamageDone) -> Vec<(&'static AbilityDef, f32)> {
+    let mut ranked: Vec<_> = done.0.values().copied().collect();
+    ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.key.cmp(b.0.key)));
+    ranked
+}
+
 /// Build the window once the fonts are up, show it while a run is on, and keep its rows current.
 fn refresh_meter(
     mut commands: Commands,
@@ -250,8 +257,7 @@ fn refresh_meter(
         return;
     }
 
-    let mut ranked: Vec<(&'static AbilityDef, f32)> = done.0.values().copied().collect();
-    ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.key.cmp(b.0.key)));
+    let ranked = ranked(&done);
     let total: f32 = ranked.iter().map(|r| r.1).sum();
     let top = ranked.first().map_or(1.0, |r| r.1).max(1.0);
 
@@ -372,5 +378,25 @@ mod tests {
         // The end ring stands: the finale is there, the line goes.
         assert_eq!(next_boss_line(2000.0, 20, 20, finale_at, Some(("Duskwood", true))), "");
         assert_eq!(next_boss_line(900.0, 6, 20, finale_at, Some(("Duskwood", true))), "");
+    }
+
+    #[test]
+    fn the_meter_ranks_spells_by_damage_and_counts_only_owned_hits() {
+        let [a, b, c] = [&data::ABILITIES[0], &data::ABILITIES[1], &data::ABILITIES[2]];
+        let mut done = DamageDone::default();
+        done.add(Some(b), 30.0);
+        done.add(Some(a), 10.0);
+        done.add(Some(b), 20.0);
+        done.add(Some(c), 50.0);
+        done.add(None, 999.0);
+        let r = ranked(&done);
+        assert_eq!(r.len(), 3, "a hit no ability owns is not counted");
+        // 50 and 50 tie: the key breaks it.
+        assert_eq!(r.iter().map(|x| x.1).collect::<Vec<_>>(), vec![50.0, 50.0, 10.0]);
+        assert!(r[0].0.key < r[1].0.key);
+        assert_eq!(r[2].0.key, a.key);
+        let total: f32 = r.iter().map(|x| x.1).sum();
+        assert_eq!((r[0].1 / total * 100.0).round() as u32, 45, "its share of the total");
+        assert_eq!((short(999.4), short(1500.0), short(2_500_000.0)), ("999".into(), "1.5k".into(), "2.5M".into()));
     }
 }

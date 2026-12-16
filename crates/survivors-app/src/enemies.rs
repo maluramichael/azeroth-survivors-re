@@ -1241,6 +1241,24 @@ pub(super) fn still_gems(
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_kill_pays_gold_by_level_and_a_boss_pays_a_fat_pile() {
+        let mut rng = Rng(0x9e37_79b9_7f4a_7c15 | 1);
+        for level in [0, 1, 10, 40, 60] {
+            for _ in 0..50 {
+                let normal = gold_for(level, false, &mut rng);
+                let boss = gold_for(level, true, &mut rng);
+                assert!(normal >= 1, "a drop is never empty");
+                let l = level.max(1) as f32;
+                assert!(normal as f32 <= (l * 0.25 * 1.4).round().max(1.0));
+                assert!((boss as f32) >= ((25.0 + l * 4.0) * 0.9).round());
+                assert!(boss > normal);
+            }
+        }
+        let sum = |level, rng: &mut Rng| (0..200).map(|_| gold_for(level, false, rng)).sum::<u32>();
+        assert!(sum(60, &mut rng) > sum(5, &mut rng) * 4, "later zones pay more");
+    }
+
     /// A fixed pseudo-random field: x, z in a 40 m square, radius 0.4 to 1.0.
     fn crowd(n: usize) -> Vec<(Entity, Vec3, f32)> {
         let mut x = 0x2545_f491_4f6c_dd1du64;

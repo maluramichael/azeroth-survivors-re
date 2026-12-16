@@ -19,7 +19,7 @@ from-scratch WoW 1.12.1 client engine (Rust + [Bevy](https://bevy.org)).**
 ## Status
 
 <!-- status:start -->
-**Features: 107 of 140 (76 %).** Display 10/11, Input 6/7, Camera 3/5, Classes 6/6, Spells 5/7, Enemies 16/20, Bosses 14/14, Loot 4/6, Items 4/6, Level-up 4/4, Talents 2/2, Meta 7/10, Quests 3/3, Zones 10/10, UI 2/10, Co-op 6/9, Sound 0/2, Dev tools 5/6, Platform 0/2. As of 2026-12-16 09:18, details in [docs/progress.md](docs/progress.md).
+**Features: 109 of 140 (78 %).** Display 10/11, Input 6/7, Camera 3/5, Classes 6/6, Spells 5/7, Enemies 17/20, Bosses 14/14, Loot 4/6, Items 4/6, Level-up 4/4, Talents 2/2, Meta 8/10, Quests 3/3, Zones 10/10, UI 2/10, Co-op 6/9, Sound 0/2, Dev tools 5/6, Platform 0/2. As of 2026-12-16 10:00, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->

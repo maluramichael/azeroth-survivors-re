@@ -102,6 +102,11 @@ struct Seat {
     tag: Option<&'static str>,
 }
 
+/// Bosses first, then the nearest to the hero.
+fn order(cands: &mut [Cand]) {
+    cands.sort_unstable_by(|a, b| b.boss.cmp(&a.boss).then(a.dist.total_cmp(&b.dist)));
+}
+
 fn toggle(keys: Res<ButtonInput<KeyCode>>, mut plates: ResMut<Plates>) {
     if keys.just_pressed(KeyCode::KeyV) {
         plates.shown = !plates.shown;
@@ -268,7 +273,7 @@ fn drive(
                 });
             }
             // Bosses first, then the nearest; the horde stops at the cap.
-            cands.sort_unstable_by(|a, b| b.boss.cmp(&a.boss).then(a.dist.total_cmp(&b.dist)));
+            order(&mut cands);
             let mut horde = 0;
             for c in cands.iter() {
                 if !c.boss {
@@ -417,5 +422,54 @@ fn drive(
                 set(&mut tf.font_size, text_px(NAME_H * k, basis) / s);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cand(name: &'static str, boss: bool, dist: f32) -> Cand {
+        Cand {
+            boss,
+            dist,
+            tf: Transform::default(),
+            entity: Entity::PLACEHOLDER,
+            hp: 1.0,
+            name,
+            level: 1,
+            tag: None,
+        }
+    }
+
+    #[test]
+    fn bosses_get_their_bar_first_then_the_nearest_enemies() {
+        let mut c = vec![
+            cand("far", false, 90.0),
+            cand("boss far", true, 400.0),
+            cand("near", false, 4.0),
+            cand("boss near", true, 100.0),
+        ];
+        order(&mut c);
+        let names: Vec<_> = c.iter().map(|c| c.name).collect();
+        assert_eq!(names, ["boss near", "boss far", "near", "far"]);
+        assert_eq!(CAP, 60);
+    }
+
+    #[test]
+    fn v_shows_and_hides_the_bars() {
+        let mut app = App::new();
+        app.init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<Plates>()
+            .add_systems(Update, toggle);
+        assert!(app.world().resource::<Plates>().shown);
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(KeyCode::KeyV);
+        app.update();
+        assert!(!app.world().resource::<Plates>().shown);
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().clear();
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().release(KeyCode::KeyV);
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(KeyCode::KeyV);
+        app.update();
+        assert!(app.world().resource::<Plates>().shown);
     }
 }
