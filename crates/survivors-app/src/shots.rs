@@ -6,7 +6,9 @@
 //!   anyone at the keyboard: `;`-separated steps, each `<seconds> <action>`, the seconds counted
 //!   from the run's start. The actions: `shot <name>` saves `<name>.png` into the shots folder,
 //!   `key <KEY>` taps a key for one frame, `hold <KEY> <seconds>` keeps it down, `quit` ends the
-//!   game. Keys are `F1`..`F12`, `A`..`Z`, `0`..`9`, `Space`, `Escape`, `Enter`, `Tab` and the
+//!   game, `cover <name>` saves `<name>.png` once the loading screen has been up for a couple of
+//!   seconds (its time is ignored: the run has not begun then; several `cover` steps take one each,
+//!   in order, as the screen comes up again). Keys are `F1`..`F12`, `A`..`Z`, `0`..`9`, `Space`, `Escape`, `Enter`, `Tab` and the
 //!   arrows (`Up`, `Down`, `Left`, `Right`). Example, with `--debug`:
 //!   `6 shot overlay; 7 key F9; 8.5 shot edge; 9 hold W 2; 12 shot walked; 13 quit`.
 
@@ -25,6 +27,8 @@ enum Action {
     Key(KeyCode),
     Hold(KeyCode, f32),
     Quit,
+    /// A shot of the loading screen; taken out of the timeline by [`plugin`].
+    Cover(String),
 }
 
 /// The script's steps, in time order, and how far it has played.
@@ -36,7 +40,13 @@ struct Script {
     t: Option<f32>,
     /// Keys down: tapped ones until the next frame, held ones until their time is up.
     down: Vec<(KeyCode, f32)>,
+    /// The loading-screen shots still to take, in order, and for how long the screen has been up.
+    covers: Vec<String>,
+    covered_for: f32,
 }
+
+/// How long the loading screen is up before its shot, so its art has loaded.
+const COVER_SHOT_AFTER: f32 = 2.5;
 
 pub(super) fn plugin(app: &mut App) {
     let script = benilla_app::survivors_host::webenv::var("WOW_SURVIVORS_SCRIPT")
@@ -45,13 +55,50 @@ pub(super) fn plugin(app: &mut App) {
     if !script.is_empty() {
         info!("survivors script: {} steps", script.len());
     }
+    let (cover, steps): (Vec<_>, Vec<_>) = script
+        .into_iter()
+        .partition(|(_, a)| matches!(a, Action::Cover(_)));
+    let covers = cover
+        .into_iter()
+        .filter_map(|(_, a)| match a {
+            Action::Cover(name) => Some(name),
+            _ => None,
+        })
+        .collect();
     app.insert_resource(Script {
-        steps: script,
+        steps,
+        covers,
         ..default()
     })
-    .add_systems(Update, hotkey)
+    .add_systems(Update, (hotkey, cover_shot))
     // After the keyboard is read and before anything reads it, so a scripted key looks typed.
     .add_systems(PreUpdate, play.after(InputSystems));
+}
+
+/// The loading-screen shots of a script's `cover` steps: the next one, each time the screen has
+/// been up a while.
+fn cover_shot(
+    time: Res<Time<Real>>,
+    loading: Res<benilla_app::survivors_host::loading_screen::LoadingScreen>,
+    mut script: ResMut<Script>,
+    mut commands: Commands,
+) {
+    if script.covers.is_empty() {
+        return;
+    }
+    if !loading.covering() {
+        script.covered_for = 0.0;
+        return;
+    }
+    script.covered_for += time.delta_secs();
+    if script.covered_for < COVER_SHOT_AFTER {
+        return;
+    }
+    let name = script.covers.remove(0);
+    script.covered_for = f32::NEG_INFINITY;
+    if let Some(path) = shoot(&mut commands, &name) {
+        info!("survivors script: loading screen shot {}", path.display());
+    }
 }
 
 /// The folder screenshots go to.
@@ -152,6 +199,7 @@ fn play(
                 info!("survivors script: {at}s quit");
                 exit.write(AppExit::Success);
             }
+            Action::Cover(_) => {}
         }
     }
 }
@@ -201,6 +249,13 @@ fn parse_step(step: &str) -> Option<(f32, Action)> {
             Action::Hold(k, secs)
         }
         "quit" => Action::Quit,
+        "cover" => {
+            let name = words.next()?;
+            if name.contains(['/', '\\']) || name.starts_with('.') {
+                return None;
+            }
+            Action::Cover(name.to_string())
+        }
         _ => return None,
     };
     words.next().is_none().then_some((at, action))
@@ -308,6 +363,16 @@ mod tests {
                 (13.0, Action::Quit),
             ]
         );
+    }
+
+    #[test]
+    fn a_cover_step_reads_with_a_bare_name_only() {
+        assert_eq!(
+            parse_step("0 cover loading"),
+            Some((0.0, Action::Cover("loading".into())))
+        );
+        assert_eq!(parse_step("0 cover ../out"), None);
+        assert_eq!(parse_step("0 cover"), None);
     }
 
     #[test]
