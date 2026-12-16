@@ -404,28 +404,8 @@ pub(super) fn drive_hero(
             {
                 dir = super::auto::steer(auto);
             } else if *phase.get() == Phase::Playing && run.dead_t.is_none() {
-                if keys.any_pressed([KeyCode::KeyW, KeyCode::ArrowUp]) {
-                    dir.z -= 1.0;
-                }
-                if keys.any_pressed([KeyCode::KeyS, KeyCode::ArrowDown]) {
-                    dir.z += 1.0;
-                }
-                // A and D strafe; the left and right arrows turn the camera instead
-                // ([`place_camera`]).
-                if keys.pressed(KeyCode::KeyA) {
-                    dir.x -= 1.0;
-                }
-                if keys.pressed(KeyCode::KeyD) {
-                    dir.x += 1.0;
-                }
-                if dir == Vec3::ZERO && pad.0 != Vec2::ZERO {
-                    dir = Vec3::new(pad.0.x, 0.0, -pad.0.y);
-                    lean = pad.0.length().min(1.0);
-                }
-                // Camera-relative.
-                let (sy, cy) = rig.yaw.sin_cos();
-                dir = Vec3::new(dir.x * cy + dir.z * sy, 0.0, dir.z * cy - dir.x * sy);
-                face = Some(Vec3::new(-sy, 0.0, -cy));
+                let (d, l, f) = walk_input(&keys, pad.0, rig.yaw);
+                (dir, lean, face) = (d, l, Some(f));
             }
             let mut pos = tf.translation;
             if dir != Vec3::ZERO && dt > 0.0 {
@@ -500,6 +480,37 @@ pub(super) fn drive_hero(
 /// The camera's turn for a frame's mouse motion, `(yaw, pitch)` in radians: the raw counts times
 /// the rate and the player's sensitivity, linear and unrounded, so a slow drag split over many
 /// frames turns as far as one fast motion.
+/// What the player asks of the hero: the world direction (not normalised), the share of full speed
+/// and where he faces. W and S run, A and D strafe (the left and right arrows turn the camera
+/// instead, [`place_camera`]), all against the camera's `yaw`; the left stick's lean `pad` only
+/// counts while no key asks, and sets the share of speed.
+fn walk_input(keys: &ButtonInput<KeyCode>, pad: Vec2, yaw: f32) -> (Vec3, f32, Vec3) {
+    let mut dir = Vec3::ZERO;
+    let mut lean = 1.0;
+    if keys.any_pressed([KeyCode::KeyW, KeyCode::ArrowUp]) {
+        dir.z -= 1.0;
+    }
+    if keys.any_pressed([KeyCode::KeyS, KeyCode::ArrowDown]) {
+        dir.z += 1.0;
+    }
+    if keys.pressed(KeyCode::KeyA) {
+        dir.x -= 1.0;
+    }
+    if keys.pressed(KeyCode::KeyD) {
+        dir.x += 1.0;
+    }
+    if dir == Vec3::ZERO && pad != Vec2::ZERO {
+        dir = Vec3::new(pad.x, 0.0, -pad.y);
+        lean = pad.length().min(1.0);
+    }
+    let (sy, cy) = yaw.sin_cos();
+    (
+        Vec3::new(dir.x * cy + dir.z * sy, 0.0, dir.z * cy - dir.x * sy),
+        lean,
+        Vec3::new(-sy, 0.0, -cy),
+    )
+}
+
 /// The arm length after `notches` of wheel (positive away from you, zooming in): each notch is a
 /// 12 % step of the length, at most half to one and a half times per event, kept within `lo..=hi`.
 fn zoomed(dist: f32, notches: f32, lo: f32, hi: f32) -> f32 {
@@ -1173,5 +1184,45 @@ mod tests {
         let mid = idle_ease(MENU_IDLE_DELAY + MENU_IDLE_RAMP * 0.5);
         assert!((mid - 0.5).abs() < 1e-4);
         assert_eq!(idle_ease(MENU_IDLE_DELAY + MENU_IDLE_RAMP + 1.0), 1.0);
+    }
+
+    fn held(keys: &[KeyCode]) -> ButtonInput<KeyCode> {
+        let mut b = ButtonInput::default();
+        for k in keys {
+            b.press(*k);
+        }
+        b
+    }
+
+    #[test]
+    fn the_keys_run_and_strafe_against_the_camera() {
+        // The camera looks down -Z at yaw 0: W runs ahead, D to the right.
+        let (w, lean, face) = walk_input(&held(&[KeyCode::KeyW]), Vec2::ZERO, 0.0);
+        assert!((w - Vec3::NEG_Z).length() < 1e-5 && lean == 1.0);
+        assert!((face - Vec3::NEG_Z).length() < 1e-5);
+        let (d, _, _) = walk_input(&held(&[KeyCode::KeyD]), Vec2::ZERO, 0.0);
+        assert!((d - Vec3::X).length() < 1e-5);
+        let (s, _, _) = walk_input(&held(&[KeyCode::ArrowDown]), Vec2::ZERO, 0.0);
+        assert!((s - Vec3::Z).length() < 1e-5);
+        // Turned a quarter, the same W runs the other way, and the hero faces where it runs.
+        let quarter = std::f32::consts::FRAC_PI_2;
+        let (w, _, face) = walk_input(&held(&[KeyCode::KeyW]), Vec2::ZERO, quarter);
+        assert!((w - face).length() < 1e-5, "{w} {face}");
+        assert!((w - Vec3::NEG_Z).length() > 1.0);
+        // Opposite keys cancel; the arrows to the sides do not strafe.
+        let (none, _, _) = walk_input(&held(&[KeyCode::KeyA, KeyCode::KeyD]), Vec2::ZERO, 0.0);
+        assert_eq!(none, Vec3::ZERO);
+        let (turn, _, _) = walk_input(&held(&[KeyCode::ArrowLeft]), Vec2::ZERO, 0.0);
+        assert_eq!(turn, Vec3::ZERO);
+    }
+
+    #[test]
+    fn the_stick_walks_by_its_lean_and_gives_way_to_the_keys() {
+        let (dir, lean, _) = walk_input(&held(&[]), Vec2::new(0.0, 0.5), 0.0);
+        assert!((dir - Vec3::NEG_Z * 0.5).length() < 1e-5 && (lean - 0.5).abs() < 1e-6);
+        let (_, lean, _) = walk_input(&held(&[]), Vec2::new(1.0, 1.0), 0.0);
+        assert_eq!(lean, 1.0, "never past full speed");
+        let (dir, lean, _) = walk_input(&held(&[KeyCode::KeyD]), Vec2::new(0.0, 0.5), 0.0);
+        assert!((dir - Vec3::X).length() < 1e-5 && lean == 1.0, "a held key wins");
     }
 }
