@@ -53,7 +53,7 @@ Enemies | Hit feedback: direct hits knock enemies back, crits further, elites ba
 Enemies | Heavy crits and boss deaths shake the camera, bosses harder than elites | abilities::tests::heavy_crits_shake_until_the_cap, abilities::tests::bosses_shake_harder_in_death_than_elites, enemies::tests::hurt_trauma_scales_with_the_share_of_health_and_stays_in_bounds
 Enemies | Every creature of a battleground is found again by its reference, the pool is reused without leaks | enemies::tests::every_creature_of_a_battleground_is_found_again_by_its_ref, enemies::tests::kept_buffers_push_exactly_as_a_fresh_build_does
 Enemies | Party scaling: more enemies in co-op, none alone, capped | enemies::tests::party_scaling_is_none_alone_and_capped
-Enemies | Enemy levels beside every health bar, coloured against the character's level | -
+Enemies | Enemy levels beside every health bar, coloured against the character's level | plates::tests::the_level_is_coloured_against_the_characters_level
 Enemies | Health bars over the nearest 60 enemies and every boss, V toggles | plates::tests::bosses_get_their_bar_first_then_the_nearest_enemies, plates::tests::v_shows_and_hides_the_bars
 Enemies | Hit flash: a struck enemy lights up for a tenth of a second, a crit longer | vfx::tests::a_hit_flashes_for_about_a_tenth_of_a_second_and_a_crit_longer, vfx::tests::a_flash_is_lit_until_its_time_is_up, vfx::tests::only_the_heavy_wait_between_two_flashes
 Enemies | Corpses lie still, sink into the ground and fade, elites and bosses longer and deeper | vfx::tests::bosses_lie_longer_than_elites_and_elites_longer_than_grunts, vfx::tests::a_grunt_is_gone_within_about_two_seconds, vfx::tests::the_sink_starts_at_rest_ends_at_full_depth_and_never_rises, vfx::tests::a_body_sinks_from_where_it_lay_to_its_depth, vfx::tests::the_big_and_the_bosses_sink_deeper_within_bounds, vfx::tests::the_body_goes_before_the_fade_is_quite_over
@@ -139,7 +139,7 @@ Co-op | Every player picks their own level-up cards while the world keeps runnin
 Co-op | Party frames on the left, one small frame per guest | -
 Co-op | A guest sees the boss marks, missiles, chest lids, rare and enraged bars and the camps on the minimap | -
 Sound | Menu sounds, level-up sound and the raid warning from the client archives | -
-Sound | Volume sliders for master, music, effects and ambience, mute | -
+Sound | Volume sliders for master, music, effects and ambience, mute | options::tests::a_volume_slider_moves_in_percent_and_reads_what_the_cvar_holds
 Dev tools | Debug mode (--debug): skips the menu, god mode, spawn rings, F5 hold waves, F6 clear field, F7 god mode, F8 overlay, F9 jump to the edge | debug::tests::a_jump_lands_short_of_the_point_on_the_leg_that_leads_to_it, debug::tests::a_station_jump_skips_the_road_points
 Dev tools | Screenshot tool: F12 and the --script language (key, hold, shot, quit) read in time order | shots::tests::a_script_reads_in_time_order, shots::tests::a_step_that_does_not_read_is_skipped, shots::tests::keys_read_by_name
 Dev tools | Auto mode (WOW_SURVIVORS_AUTO): a hands-off run that picks a class, plays and saves screenshots, and gives up when stuck | auto::tests::a_pilot_that_gets_nowhere_is_stuck_after_four_seconds_of_pushing, auto::tests::a_pilot_that_closes_in_is_never_stuck, auto::tests::dodging_and_gems_do_not_count_as_pushing, auto::tests::a_new_point_begins_a_new_window

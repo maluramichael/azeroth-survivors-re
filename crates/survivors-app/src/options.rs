@@ -1564,4 +1564,37 @@ mod tests {
         assert_eq!(press(&mut app), Phase::Playing);
         assert!(!app.world().resource::<OptionsUi>().open);
     }
+
+    #[test]
+    fn a_volume_slider_moves_in_percent_and_reads_what_the_cvar_holds() {
+        for v in Volume::ALL {
+            let slider = Slider::Volume(v);
+            assert_eq!(slider.at(0.0), 0.0);
+            assert_eq!(slider.at(1.0), 1.0);
+            assert_eq!(slider.at(0.456), 0.46, "a step is one percent");
+            assert_eq!(slider.at(-3.0), 0.0, "past the track's ends it stays on it");
+            assert_eq!(slider.at(7.0), 1.0);
+            let mut cvars = Cvars::default();
+            let prefs = Prefs::default();
+            cvars.set(v.cvar(), "0.35");
+            assert_eq!(slider.readout(&cvars, &prefs), "35%");
+            assert!((slider.fraction(&cvars, &prefs) - 0.35).abs() < 1e-6);
+            cvars.set(v.cvar(), "4");
+            assert!(volume(&cvars, v) <= 1.0, "a volume never reads past full");
+        }
+        let mut cvars = Cvars::default();
+        assert!(sound_on(&cvars), "sound starts on");
+        cvars.set("MasterSoundEffects", "0");
+        assert!(!sound_on(&cvars), "mute turns it off");
+        assert_eq!(Volume::ALL.map(Volume::cvar), ["MasterVolume", "MusicVolume", "SoundVolume", "AmbienceVolume"]);
+    }
+
+    #[test]
+    fn the_sensitivity_slider_spans_its_range_in_even_steps() {
+        let s = Slider::Sensitivity;
+        assert_eq!(s.at(0.0), SENS_MIN);
+        assert_eq!(s.at(1.0), SENS_MAX);
+        let mid = s.at(0.5);
+        assert!(((mid / SENS_STEP).round() * SENS_STEP - mid).abs() < 1e-4, "{mid}");
+    }
 }

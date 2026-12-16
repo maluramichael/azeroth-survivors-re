@@ -457,6 +457,20 @@ mod tests {
     }
 
     #[test]
+    fn the_level_is_coloured_against_the_characters_level() {
+        let at = |unit| con_color(30, unit);
+        assert_eq!(at(30), at(28), "within two levels is the same yellow");
+        assert_eq!(at(30), [1.0, 1.0, 0.0, 1.0]);
+        let colours = [at(1), at(24), at(30), at(33), at(35)];
+        for (i, a) in colours.iter().enumerate() {
+            for b in &colours[i + 1..] {
+                assert_ne!(a, b, "grey, green, yellow, orange and red differ");
+            }
+        }
+        assert_eq!(at(60)[0], 1.0, "far above is red");
+    }
+
+    #[test]
     fn v_shows_and_hides_the_bars() {
         let mut app = App::new();
         app.init_resource::<ButtonInput<KeyCode>>()
