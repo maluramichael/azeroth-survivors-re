@@ -71,6 +71,7 @@ mod route_run;
 mod shots;
 mod records;
 mod trainer;
+mod pad;
 mod surge;
 mod units;
 mod vfx;
@@ -105,6 +106,7 @@ impl Plugin for SurvivorsPlugin {
             .add_plugins((bosses::plugin, bossbar::plugin, guards::plugin, dropart::plugin, rares::plugin))
             .add_plugins((route::plugin, route_run::plugin, route_hud::plugin))
             .add_plugins((races::plugin, records::plugin, surge::plugin, enrage::plugin, prefs::plugin, textfield::plugin, display::plugin))
+            .add_plugins(pad::plugin)
             .add_plugins((
                 trainer::plugin,
                 plates::plugin,

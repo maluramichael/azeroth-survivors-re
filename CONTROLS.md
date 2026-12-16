@@ -23,6 +23,7 @@
 | Playing | **mouse wheel** | zoom, from over the shoulder out to 70 yd |
 | Playing | **drag** (either mouse button) | swing and tilt the camera |
 | Playing | **Esc** | pause |
+| Any | **gamepad** | left stick runs and strafes, right stick turns the camera, **A** jumps / starts a run / goes back from the results, **B** the movement spell, **Start** pause, **Select** character window, **R3** shoulder view, D-pad left / up / right / down picks level-up card 1 / 2 / 3 / 4, **X** reroll, **Y** skip, **L1 / R1 / L2** the world buffs 8 / 9 / 0. Menu picks (race, class, zone) still take the mouse |
 | Playing | — | abilities cast themselves (no aim) |
 | Level up | **1 / 2 / 3** (or click a card) | pick an upgrade |
 | Playing | **8 / 9 / 0** (or click a row) | take one of the three world buffs offered under the clock, at the start and every ten minutes; the first is taken after 15 s; the run does not pause |
