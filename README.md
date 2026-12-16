@@ -32,6 +32,7 @@ The `features` branch is upstream plus everything below. Newest first.
 
 | Feature | What it does | Screenshot |
 | --- | --- | --- |
+| Gallery script | `tools/shots.ps1` retakes the pictures in the gallery at the bottom from `docs/screenshots/shots.txt` (class, zone and a `--script` each, in the background), saves them as JPEG and rewrites the gallery; `-Check` verifies the list, the pictures and the README agree, and the release workflow runs it. | <img src="docs/screenshots/gallery-combat-mage.jpg" width="480"> |
 | Gamepad | The left stick runs by how far it leans, the right one turns the camera, buttons start a run, jump, cast the movement spell, pause and pick level-up cards (D-pad), the world buffs on the shoulder buttons. The rest of the pad is read as the keyboard's keys, so everything that takes a key takes the pad. On the pick screen the D-pad steps class and zone. | |
 | Progress chart | `tools/progress.py` counts the features in `progress/features.txt` that have passing tests and draws the curve above; `--run` runs the tests and records the result, `--check` verifies the checked-in numbers. | |
 | Cheaper crowds | The horde's separation pass keeps its buffers between frames and skips the square root for enemies that do not touch; ability targeting compares squared distances. Same results as before, pinned by tests against the old code. | |
@@ -270,3 +271,12 @@ Please credit Michael Malura ([malura.de](https://malura.de)) when you use this 
 | [re-stta](https://github.com/maluramichael/re-stta) | Starship Troopers: Terran Ascendancy (2000) | The game rebuilt function by function into a native executable. |
 | [stta-community-patch](https://github.com/maluramichael/stta-community-patch) | Starship Troopers: Terran Ascendancy (2000) | Unofficial patch that restores missing menu texts and fixes the mouse and the startup crash. |
 | [dll-proxy-generator](https://github.com/maluramichael/dll-proxy-generator) | Any Windows game | A tool that creates a proxy DLL sitting between a game and the original DLL. |
+
+## Gallery
+
+<!-- gallery:start -->
+| | |
+|---|---|
+| ![A warrior holding Elwynn Forest against the horde](docs/screenshots/gallery-combat-warrior.jpg)<br>A warrior holding Elwynn Forest against the horde | ![A mage in Duskwood](docs/screenshots/gallery-combat-mage.jpg)<br>A mage in Duskwood |
+| ![The low view over the shoulder (T)](docs/screenshots/gallery-shoulder-view.jpg)<br>The low view over the shoulder (T) |  |
+<!-- gallery:end -->

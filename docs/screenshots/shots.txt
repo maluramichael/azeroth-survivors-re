@@ -1,0 +1,4 @@
+# name | caption | class | zone | --script ({shot} is the name; the picture is the step "shot {shot}")
+combat-warrior | A warrior holding Elwynn Forest against the horde | warrior | Elwynn Forest | 0.3 key F7; 0.5 key F8; 2 hold W 1; 4.5 shot {shot}; 5.5 quit
+combat-mage | A mage in Duskwood | mage | Duskwood | 0.3 key F7; 0.5 key F8; 6 hold W 1; 8 shot {shot}; 9 quit
+shoulder-view | The low view over the shoulder (T) | warrior | Elwynn Forest | 0.3 key F5; 0.6 key F6; 0.8 key F8; 1.5 key T; 4 shot {shot}; 5 quit

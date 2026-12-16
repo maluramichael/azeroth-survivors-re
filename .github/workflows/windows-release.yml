@@ -37,6 +37,12 @@ jobs:
           # The build stamp runs `git describe --tags` and reads the commit date.
           fetch-depth: 0
           persist-credentials: false
+      # Cheap and without game data: the committed progress numbers and the README gallery must match
+      # their lists (tools/progress.py, tools/shots.ps1).
+      - name: Checks
+        run: |
+          python -I tools/progress.py --check
+          pwsh -File tools/shots.ps1 -Check
       - name: Toolchain
         run: |
           rustup toolchain install
