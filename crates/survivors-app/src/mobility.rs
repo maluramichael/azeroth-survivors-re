@@ -270,3 +270,20 @@ pub(super) fn cast_mobility(
     }
     run.mobile.cd = def.cooldown;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_class_has_a_mobility_spell_learned_at_level_five() {
+        assert_eq!(LEARN_LEVEL, 5);
+        assert_eq!(KEY, KeyCode::KeyF);
+        for c in super::super::data::CLASSES.iter() {
+            let m = for_class(c.id).unwrap_or_else(|| panic!("{} has no mobility", c.name));
+            assert!(!m.name.is_empty() && !m.desc.is_empty(), "{}", c.name);
+            assert!(m.cooldown > 0.0, "{}", c.name);
+        }
+        assert!(for_class(0).is_none());
+    }
+}

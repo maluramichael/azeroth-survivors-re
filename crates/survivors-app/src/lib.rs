@@ -692,10 +692,31 @@ impl Rng {
 /// `WOW_SURVIVORS_SEED=<n>`: every run starts from the same dice, so a run can be played again.
 /// Frame timing still varies, so two runs drift apart once the clock matters.
 fn seed_rng(mut rng: ResMut<Rng>) {
-    if let Some(seed) = benilla_app::survivors_host::webenv::var("WOW_SURVIVORS_SEED")
-        .and_then(|s| s.trim().parse::<u64>().ok())
+    if let Some(seed) =
+        benilla_app::survivors_host::webenv::var("WOW_SURVIVORS_SEED").and_then(|s| seed_value(&s))
     {
         *rng = Rng(seed | 1);
+    }
+}
+
+/// The number in `WOW_SURVIVORS_SEED`.
+fn seed_value(text: &str) -> Option<u64> {
+    text.trim().parse().ok()
+}
+
+#[cfg(test)]
+mod seed_tests {
+    use super::*;
+
+    #[test]
+    fn a_seed_gives_the_same_dice_every_time() {
+        let (seed, again) = (seed_value(" 12345 ").unwrap(), seed_value("12345").unwrap());
+        assert_eq!(seed, again);
+        let (mut a, mut b) = (Rng(seed | 1), Rng(again | 1));
+        let rolls: Vec<u64> = (0..8).map(|_| a.next_u64()).collect();
+        assert_eq!(rolls, (0..8).map(|_| b.next_u64()).collect::<Vec<_>>());
+        assert!(rolls.windows(2).all(|w| w[0] != w[1]));
+        assert_eq!(seed_value("not a number"), None);
     }
 }
 

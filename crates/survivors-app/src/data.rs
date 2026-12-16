@@ -2486,4 +2486,22 @@ mod tests {
         }
         assert!(routes > 0);
     }
+
+    #[test]
+    fn nine_classes_each_with_spells_and_looks() {
+        assert_eq!(CLASSES.len(), 9);
+        let mut ids: Vec<u8> = CLASSES.iter().map(|c| c.id).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), 9, "class ids are unique");
+        for c in CLASSES.iter() {
+            assert!(!c.name.is_empty());
+            assert!(!c.pool.is_empty() && !c.looks.is_empty(), "{}", c.name);
+            // `ability` panics on a key no spell has.
+            ability(c.start);
+            for key in c.pool {
+                ability(key);
+            }
+        }
+    }
 }

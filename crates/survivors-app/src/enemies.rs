@@ -248,11 +248,12 @@ pub(super) fn spawn_enemy(
         pos,
         yaw_toward(hero - pos),
     );
-    let hp = def.hp
-        * scale
-        * run.difficulty.enemy_hp_mult()
-        * party_hp(run.party)
-        * if elite { ELITE_HP } else { 1.0 };
+    let hp = enemy_hp(
+        def.hp * scale,
+        run.difficulty.enemy_hp_mult(),
+        party_hp(run.party),
+        elite,
+    );
     let mut marks = Marks::debuffs();
     if elite {
         marks.set(&[ELITE_AURA]);
@@ -302,6 +303,12 @@ pub(super) const SPAWN_FAR: f32 = 42.0;
 /// The radius of the closing ring between bosses, and the distance a boss spawns at.
 pub(super) const RING_RADIUS: f32 = 26.0;
 pub(super) const BOSS_RADIUS: f32 = 30.0;
+
+/// The health a foe spawns with: the wave's `base`, the difficulty and the party's multipliers, and
+/// [`ELITE_HP`] times that for an elite.
+fn enemy_hp(base: f32, difficulty: f32, party: f32, elite: bool) -> f32 {
+    base * difficulty * party * if elite { ELITE_HP } else { 1.0 }
+}
 
 /// The health multiplier of a party of `n` heroes.
 pub(super) fn party_hp(n: u32) -> f32 {
@@ -1289,6 +1296,16 @@ mod tests {
             push.insert(ent, acc);
         }
         push
+    }
+
+    #[test]
+    fn an_elite_has_five_times_the_health() {
+        for (difficulty, party) in [(1.0, 1.0), (1.5, party_hp(3)), (0.8, party_hp(4))] {
+            let plain = enemy_hp(100.0, difficulty, party, false);
+            let elite = enemy_hp(100.0, difficulty, party, true);
+            assert!((elite - 5.0 * plain).abs() < 1e-3, "{elite} vs {plain}");
+        }
+        assert_eq!(enemy_hp(100.0, 1.0, 1.0, false), 100.0);
     }
 
     #[test]
