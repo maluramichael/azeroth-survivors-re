@@ -19,6 +19,7 @@
 | Level up | (no key) | an ability at rank 8 with its matching talent at rank 3 offers an **Evolution** card; found recipes are kept in the spellbook shown at the bottom |
 | Any | **G** | toggle the picture polish (`?grade=0` starts it off) |
 | Any | **Alt+Enter** | switch between windowed and fullscreen; kept across restarts |
+| Playing | **T** | shoulder view, low behind the hero with the horizon in sight; T again goes back to the view you left |
 | Playing | **mouse wheel** | zoom, from over the shoulder out to 70 yd |
 | Playing | **drag** (either mouse button) | swing and tilt the camera |
 | Playing | **Esc** | pause |

@@ -42,6 +42,9 @@ const TURN_RATE: f32 = std::f32::consts::PI;
 /// Wheel zoom range, yards from the hero's shoulders.
 const ZOOM_MIN: f32 = 1.5;
 const ZOOM_MAX: f32 = 70.0;
+/// The shoulder view (T): the boom this long, the tilt this low (radians), so the horizon shows.
+const SHOULDER_DIST: f32 = 5.5;
+const SHOULDER_PITCH: f32 = 0.3;
 
 /// The pick screen's idle orbit, radians per second.
 const MENU_IDLE_RATE: f32 = 0.06;
@@ -80,6 +83,25 @@ pub(super) struct CamRig {
     pub menu_drag: bool,
     /// Seconds since the pick-screen drag ended; the idle orbit waits for it to pass the delay.
     pub menu_idle: f32,
+    /// In the shoulder view, the `(dist, pitch)` of the view to go back to.
+    pub shoulder: Option<(f32, f32)>,
+}
+
+impl CamRig {
+    /// T: from the view as it is to the shoulder view, and back to exactly that view.
+    pub(super) fn toggle_shoulder(&mut self) {
+        match self.shoulder.take() {
+            Some((dist, pitch)) => {
+                self.dist = dist;
+                self.pitch = pitch;
+            }
+            None => {
+                self.shoulder = Some((self.dist, self.pitch));
+                self.dist = SHOULDER_DIST;
+                self.pitch = SHOULDER_PITCH;
+            }
+        }
+    }
 }
 
 impl Default for CamRig {
@@ -94,6 +116,7 @@ impl Default for CamRig {
             menu_pitch: MENU_PITCH,
             menu_drag: false,
             menu_idle: MENU_IDLE_DELAY + MENU_IDLE_RAMP,
+            shoulder: None,
         }
     }
 }
@@ -586,6 +609,9 @@ pub(super) fn place_camera(
         // The left and right arrows turn it, so one hand runs and strafes on WASD while the
         // other turns.
         if *phase.get() == Phase::Playing {
+            if keys.just_pressed(KeyCode::KeyT) {
+                rig.toggle_shoulder();
+            }
             let turn = f32::from(u8::from(keys.pressed(KeyCode::ArrowLeft)))
                 - f32::from(u8::from(keys.pressed(KeyCode::ArrowRight)));
             rig.yaw += turn * TURN_RATE * dt;
@@ -1038,6 +1064,20 @@ mod tests {
         }
         let (e, _) = shake_offsets(1.0, 0.7, arm);
         assert!(e.length() > 0.0, "a full shake does move the eye");
+    }
+
+    #[test]
+    fn t_goes_to_the_shoulder_view_and_back_to_the_view_it_left() {
+        let mut rig = CamRig::default();
+        rig.dist = 42.0;
+        rig.pitch = 0.9;
+        rig.toggle_shoulder();
+        assert_eq!((rig.dist, rig.pitch), (SHOULDER_DIST, SHOULDER_PITCH));
+        // Zooming in the shoulder view does not lose the way back.
+        rig.dist = 3.0;
+        rig.toggle_shoulder();
+        assert_eq!((rig.dist, rig.pitch), (42.0, 0.9));
+        assert_eq!(rig.shoulder, None);
     }
 
     #[test]
