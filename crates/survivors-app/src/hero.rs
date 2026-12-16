@@ -500,6 +500,17 @@ pub(super) fn drive_hero(
 /// The camera's turn for a frame's mouse motion, `(yaw, pitch)` in radians: the raw counts times
 /// the rate and the player's sensitivity, linear and unrounded, so a slow drag split over many
 /// frames turns as far as one fast motion.
+/// The arm length after `notches` of wheel (positive away from you, zooming in): each notch is a
+/// 12 % step of the length, at most half to one and a half times per event, kept within `lo..=hi`.
+fn zoomed(dist: f32, notches: f32, lo: f32, hi: f32) -> f32 {
+    (dist * (1.0 - 0.12 * notches).clamp(0.5, 1.5)).clamp(lo, hi)
+}
+
+/// How far the pick screen's idle orbit has eased in: 0 until the delay has passed, 1 after the ramp.
+fn idle_ease(idle: f32) -> f32 {
+    ((idle - MENU_IDLE_DELAY) / MENU_IDLE_RAMP).clamp(0.0, 1.0)
+}
+
 pub(super) fn orbit_step(delta: Vec2, sensitivity: f32, invert_pitch: bool) -> Vec2 {
     let rate = ORBIT_RATE * sensitivity;
     let flip = if invert_pitch { -1.0 } else { 1.0 };
@@ -569,11 +580,10 @@ pub(super) fn place_camera(
             MouseScrollUnit::Line => w.y,
             MouseScrollUnit::Pixel => w.y * 0.02,
         };
-        let step = (1.0 - 0.12 * notches).clamp(0.5, 1.5);
         if !menu {
-            rig.dist = (rig.dist * step).clamp(ZOOM_MIN, ZOOM_MAX);
+            rig.dist = zoomed(rig.dist, notches, ZOOM_MIN, ZOOM_MAX);
         } else if !over_ui {
-            rig.menu_zoom = (rig.menu_zoom * step).clamp(MENU_ZOOM_MIN, MENU_ZOOM_MAX);
+            rig.menu_zoom = zoomed(rig.menu_zoom, notches, MENU_ZOOM_MIN, MENU_ZOOM_MAX);
         }
     }
     let (eye, look) = if menu {
@@ -592,7 +602,7 @@ pub(super) fn place_camera(
         } else {
             rig.menu_idle += dt;
             // Ease the idle orbit in, so it does not lurch into motion; the tilt drifts home with it.
-            let ease = ((rig.menu_idle - MENU_IDLE_DELAY) / MENU_IDLE_RAMP).clamp(0.0, 1.0);
+            let ease = idle_ease(rig.menu_idle);
             rig.orbit += dt * MENU_IDLE_RATE * ease;
             rig.menu_pitch += (MENU_PITCH - rig.menu_pitch) * (1.0 - (-0.8 * ease * dt).exp());
         }
@@ -1135,5 +1145,33 @@ mod tests {
         world.write_message(CursorLeft { window: Entity::PLACEHOLDER });
         world.run_system_once(drop_stray_buttons).unwrap();
         assert!(!left_held(&world));
+    }
+
+    #[test]
+    fn the_wheel_zooms_by_steps_of_the_distance_within_its_range() {
+        // One notch in is 12 % closer, one out 12 % farther, close in as far out.
+        assert!((zoomed(10.0, 1.0, ZOOM_MIN, ZOOM_MAX) - 8.8).abs() < 1e-4);
+        assert!((zoomed(2.0, 1.0, ZOOM_MIN, ZOOM_MAX) - 1.76).abs() < 1e-4);
+        assert!((zoomed(10.0, -1.0, ZOOM_MIN, ZOOM_MAX) - 11.2).abs() < 1e-4);
+        // A burst of notches is one capped step, and the range holds at both ends.
+        assert!((zoomed(10.0, 40.0, ZOOM_MIN, ZOOM_MAX) - 5.0).abs() < 1e-4);
+        let mut d = 40.0;
+        for _ in 0..80 {
+            d = zoomed(d, 1.0, ZOOM_MIN, ZOOM_MAX);
+        }
+        assert_eq!(d, ZOOM_MIN, "all the way down to over the shoulder");
+        for _ in 0..80 {
+            d = zoomed(d, -1.0, ZOOM_MIN, ZOOM_MAX);
+        }
+        assert_eq!(d, ZOOM_MAX);
+    }
+
+    #[test]
+    fn the_pick_screen_orbit_waits_for_the_delay_then_eases_in() {
+        assert_eq!(idle_ease(0.0), 0.0);
+        assert_eq!(idle_ease(MENU_IDLE_DELAY), 0.0);
+        let mid = idle_ease(MENU_IDLE_DELAY + MENU_IDLE_RAMP * 0.5);
+        assert!((mid - 0.5).abs() < 1e-4);
+        assert_eq!(idle_ease(MENU_IDLE_DELAY + MENU_IDLE_RAMP + 1.0), 1.0);
     }
 }

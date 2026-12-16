@@ -15,11 +15,11 @@ Input | Focus loss releases every key and mouse button (case 7) | display::tests
 Input | Camera turn: counts times sensitivity, nothing lost over frames (case 8) | hero::tests::the_camera_turns_by_counts_times_sensitivity
 Display | Device loss (case 9) | n/a: wgpu reconfigures a lost or outdated surface itself, there is no D3D9 device
 Display | Background run never takes the foreground (case 10) | scripts/check-background.ps1
-Camera | Free camera: arrows or a mouse drag turn it, WASD runs against it, the wheel zooms from over the shoulder to 70 yd | -
+Camera | Free camera: arrows or a mouse drag turn it, the wheel zooms from over the shoulder to 70 yd | hero::tests::the_camera_turns_by_counts_times_sensitivity, hero::tests::the_wheel_zooms_by_steps_of_the_distance_within_its_range
 Camera | Camera shake on hits, scaled by the damage share and bounded, can be switched off | hero::tests::the_shake_stays_within_its_bounds_and_dies_with_trauma
 Camera | Trees and buildings between camera and hero pull the camera in fast and let it out slowly | hero::tests::an_obstacle_pulls_the_arm_in_fast_and_lets_it_out_slowly
 Camera | Mouse sensitivity, inverted pitch and shake as saved settings | prefs::tests::the_frame_settings_survive_a_save_and_a_load, prefs::tests::a_file_from_before_the_frame_settings_loads_with_their_defaults
-Camera | Pick-screen camera orbits the preview hero by itself, follows a drag and resumes three seconds after it | -
+Camera | Pick-screen camera orbits the preview hero by itself, follows a drag and resumes three seconds after it | hero::tests::the_pick_screen_orbit_waits_for_the_delay_then_eases_in, hero::tests::the_camera_turns_by_counts_times_sensitivity
 Input | Menu key (F10 by default, rebindable) opens the options from anywhere, pauses a run and closing goes back | options::tests::the_menu_key_pauses_a_run_and_closing_goes_back_into_it, prefs::tests::the_menu_key_defaults_to_f10_and_survives_a_save
 Input | Text field: click to type, Enter submits, Esc lets go, caps in characters, secret fields mask | textfield::tests::insert_appends_and_caps_in_chars, textfield::tests::insert_counts_chars_not_bytes, textfield::tests::insert_drops_control_chars, textfield::tests::insert_over_a_full_value_changes_nothing, textfield::tests::backspace_removes_whole_chars, textfield::tests::shown_placeholder_only_when_empty_and_unfocused, textfield::tests::shown_caret_follows_focus_and_blink, textfield::tests::shown_secret_is_one_mask_char_per_char
 Input | Hero movement: WASD runs and strafes against the camera, Space jumps, stops at trees, rocks and buildings and slides along them | -
@@ -78,7 +78,7 @@ Bosses | Zone finale: the dungeon boss at 13:30 wins the run, Lord Kazzak hunts 
 Bosses | Rares: a named rare walks out from the third minute, one at a time and never beside a boss | rares::tests::rares_are_found_by_def_ref, rares::tests::a_rare_is_stronger_than_its_rung, rares::tests::a_zone_names_each_rare_once
 Bosses | Bonus boss: the fallen finale drops a five-rank chest and a portal for 20 seconds to an optional epic-loot boss | rares::tests::every_zone_has_a_bonus_boss, rares::tests::the_bonus_outweighs_the_finale, rares::tests::the_bonus_loot_is_epic, finale::tests::the_portal_waits_then_closes, finale::tests::the_portal_stands_apart_from_the_hero_and_the_bonus_boss_farther
 Bosses | Rare and boss frames wear silver or gold, the portrait follows the kind | frames::tests::a_rare_wears_silver_a_boss_or_elite_gold, frames::tests::the_portrait_follows_the_kind
-Loot | Gold: enemies and bosses drop coins, the HUD counts them and the run's payout goes into a saved bank | -
+Loot | Gold: enemies and bosses drop coins, the HUD counts them and the run's payout goes into a saved bank | enemies::tests::a_kill_pays_gold_by_level_and_a_boss_pays_a_fat_pile, profile::tests::a_run_pays_its_gold_into_the_bank_and_its_experience_to_the_class
 Loot | Experience gems fly in fast and a fallen boss pulls every gem on the field | -
 Loot | Hardcore drops no health gems | difficulty::tests::only_hardcore_drops_no_health
 Loot | Drop models: gems, weapons, armour and jewellery float and turn as WoW models, with a light column from green up | dropart::tests::every_quality_and_slot_has_a_look, dropart::tests::better_items_stand_in_taller_columns, dropart::tests::hover_offsets_cancel_out, dropart::tests::a_gem_hovers_less_and_a_lying_model_not_at_all, dropart::tests::every_drop_display_is_in_the_client_data
@@ -103,7 +103,7 @@ Meta | Achievement points buy perks: more rerolls, banishes and a four-card firs
 Meta | Achievement window lists recent and almost-earned ones with client-style dates | achievements::tests::dates_read_like_the_client, achievements::tests::recent_and_almost_pick_the_right_ones
 Meta | Best runs per zone and class (time, kills, damage) shown under each zone on the hub | records::tests::first_run_sets_every_field, records::tests::each_field_keeps_its_own_best, records::tests::a_worse_run_beats_nothing, records::tests::damage_alone_is_no_new_best, records::tests::wins_count_every_win, records::tests::keys_tell_zone_and_class_apart, records::tests::note_is_empty_without_a_record
 Meta | Profile saved as TOML, old files stay readable | profile::tests::round_trips_through_toml, profile::tests::a_profile_from_before_the_quest_log_keeps_its_zones, questlog::tests::old_profiles_stay_readable
-Meta | Abandon run on the pause screen pays out like a fall: results screen, experience and gold kept | -
+Meta | Abandon run on the pause screen pays out like a fall: results screen, experience and gold kept | profile::tests::abandoning_pays_out_like_a_fall
 Meta | Damage meter: a window ranking the run's spells by damage dealt with their share | dmgmeter::tests::the_meter_ranks_spells_by_damage_and_counts_only_owned_hits
 Meta | Results screen at the end of a run with the payout | -
 Quests | Three quests a run (slay, gather drops, survive), tracked under the minimap, handed in for gold and experience | quests::tests::progress_stops_at_the_need, quests::tests::every_zone_rolls_three_distinct_quests, quests::tests::objectives_read_as_the_tracker_words_them

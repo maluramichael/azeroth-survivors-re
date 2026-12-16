@@ -486,4 +486,45 @@ mod tests {
         let b = p.bonus(0);
         assert!((b.max_hp - 1.2).abs() < 1e-5 && (b.might - 0.15).abs() < 1e-5);
     }
+
+    /// Run `award_run` once for `run` against `profile`, and give both back.
+    fn pay(run: Run, profile: Profile) -> Profile {
+        use bevy::ecs::system::RunSystemOnce;
+        let mut world = World::new();
+        world.init_resource::<Messages<ChatLine>>();
+        world.insert_resource(run);
+        world.insert_resource(profile);
+        world.init_resource::<super::super::NetRole>();
+        world.init_resource::<Selection>();
+        world.run_system_once(award_run).unwrap();
+        world.remove_resource::<Profile>().unwrap()
+    }
+
+    fn run_of(kills: u32, elapsed: f32, gold: u32, abandoned: bool) -> Run {
+        let mut run = Run { kills, elapsed, abandoned, ..Run::default() };
+        run.class = &data::CLASSES[0];
+        run.gold = gold;
+        run
+    }
+
+    fn unsaved() -> Profile {
+        Profile { ephemeral: true, ..Profile::default() }
+    }
+
+    #[test]
+    fn a_run_pays_its_gold_into_the_bank_and_its_experience_to_the_class() {
+        let was = unsaved().gold;
+        let p = pay(run_of(100, 0.0, 40, false), unsaved());
+        let award = p.last_award.expect("the award is kept for the results screen");
+        assert_eq!(p.gold, was + award.gold);
+        assert!(award.gold > 0 && award.xp >= 100, "{award:?}");
+    }
+
+    #[test]
+    fn abandoning_pays_out_like_a_fall() {
+        let fallen = pay(run_of(50, 120.0, 25, false), unsaved());
+        let left = pay(run_of(50, 120.0, 25, true), unsaved());
+        assert_eq!(fallen.last_award.map(|a| (a.xp, a.gold)), left.last_award.map(|a| (a.xp, a.gold)));
+        assert!(left.gold > 0);
+    }
 }
