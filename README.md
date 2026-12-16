@@ -16,6 +16,14 @@ from-scratch WoW 1.12.1 client engine (Rust + [Bevy](https://bevy.org)).**
 
 </div>
 
+## Status
+
+<!-- status:start -->
+**Features: 103 of 139 (74 %).** Display 10/11, Input 5/6, Camera 3/5, Classes 4/6, Spells 5/7, Enemies 16/20, Bosses 14/14, Loot 4/6, Items 4/6, Level-up 4/4, Talents 2/2, Meta 7/10, Quests 3/3, Zones 10/10, UI 2/10, Co-op 6/9, Sound 0/2, Dev tools 4/6, Platform 0/2. As of 2026-12-16 09:03, details in [docs/progress.md](docs/progress.md).
+
+![Progress](docs/progress.svg)
+<!-- status:end -->
+
 ## What this fork adds
 
 This is [maluramichael/azeroth-survivors-re](https://github.com/maluramichael/azeroth-survivors-re),
@@ -24,6 +32,7 @@ The `features` branch is upstream plus everything below. Newest first.
 
 | Feature | What it does | Screenshot |
 | --- | --- | --- |
+| Progress chart | `tools/progress.py` counts the features in `progress/features.txt` that have passing tests and draws the curve above; `--run` runs the tests and records the result, `--check` verifies the checked-in numbers. | |
 | Cheaper crowds | The horde's separation pass keeps its buffers between frames and skips the square root for enemies that do not touch; ability targeting compares squared distances. Same results as before, pinned by tests against the old code. | |
 | Loading-screen shots | The `--script` step `cover <name>` saves a picture of the loading screen once it has been up a moment, so its zone art can be checked without anyone at the keyboard. | |
 | Shoulder view | T switches between the top-down view and a low view over the hero's shoulder with the horizon in sight; T again returns to exactly the view you left. The wheel and the drag still work in both. | <img src="docs/screenshots/fork-shoulder-view.jpg" width="480"> |
