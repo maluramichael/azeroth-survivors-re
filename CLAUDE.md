@@ -54,7 +54,7 @@ Bigger game features are built by several agents at once in the main tree. One t
 
 ## Playbook (gemeinsames Handbuch aller re-Projekte)
 
-Gemeinsames Handbuch und Vorlagen für alle re-Projekte: `D:/development/projects/re/re-playbook` (`HANDBUCH.md`, `templates/`). Es ist die Quelle der Wahrheit für Renderer, Auflösung und Skalierung, Fenster und Alt+Enter, Maus, Launcher, Installer, CI, Icons, Hintergrundmodus, Tests, Orakel und Filme. Vor Arbeit an so einem Thema den Abschnitt lesen: `pwsh -File D:/development/projects/re/re-playbook/tools/handbuch.ps1 <Nummer oder Stichwort>` (ohne Argument die Abschnittsliste). Etwas Grundsätzliches, das besser gelöst ist als im Handbuch, als Datei nach `D:/development/projects/re/re-playbook/.inbox/` legen (`<JJJJMMTT-HHMM>-<projekt>-<thema>.md`: was, wo gebaut mit Commit, warum, offen). Die Session `private-re-playbook` ordnet es ein und meldet Widersprüche.
+Gemeinsames Handbuch und Vorlagen für alle re-Projekte: `D:/development/projects/re/re-playbook` (`HANDBUCH.md`, `templates/`). Es ist die Quelle der Wahrheit für Renderer, Auflösung und Skalierung, Fenster und Alt+Enter, Maus, Launcher, Installer, CI, Icons, Hintergrundmodus, Tests, Orakel und Filme. Vor Arbeit an so einem Thema den Abschnitt lesen: `pwsh -File D:/development/projects/re/re-playbook/tools/handbuch.ps1 <Nummer oder Stichwort>` (ohne Argument die Abschnittsliste). Etwas Grundsätzliches, das besser gelöst ist als im Handbuch, per `kb_add` in die Wissensbasis legen (Scope `gruppe:reverse-engineering`, Quelle ist die Karte: was, wo gebaut mit Commit, warum, offen). Die Kurator-Session ordnet es ein und meldet Widersprüche.
 
 ## graphify
 
